@@ -1,46 +1,77 @@
 # Arctic Image Builder v2.0 — Arch Edition
 
-English UI, flat dark Arch-inspired design, same reliable profile injection.
+English interface, flat dark Arch-inspired design, same reliable profile injection.
 
-## Download
+Repository and full documentation: https://github.com/vb3227/arctic-image-builder
 
-| File | Purpose |
-| --- | --- |
-| `Arctic-Image-Builder-Combined.exe` | Builder (includes clean + optimized presets) |
-| `Arctic-Builder-Base.img.zst` | OS template — **external link to be filled in before publishing** |
-| `*.sha256` | Checksums |
+## What is in this release
 
-> The base image is ~2.59 GiB and exceeds GitHub's 2 GiB per-asset limit.
-> Replace this line with the external download link (or split-part link) before
-> creating the release: **BASE_IMAGE_URL_TODO**
+- `Arctic-Image-Builder-Combined.exe` — the builder. English UI, Arch blue
+  accents, clean + optimized Fabric presets embedded, official version/loader
+  lists, offline profile injection.
+- `Arctic-Image-Builder-Combined.exe.sha256` — SHA-256 of the builder:
+  `d256a1bc1d1cae5c65a942b920a17b0b18fe6ab097a185151df713171ff5e926`
+- `Arctic-Builder-Base.img.zst.sha256` — SHA-256 of the OS template:
+  `759e4b0ec6ab42a54bd95db966377ff3a48b844c6e4e3e92b34ea45ea31870c8`
 
-## Before you start
+**The base image itself is not attached:** `Arctic-Builder-Base.img.zst` is
+~2.59 GiB, and GitHub allows under 2 GiB per release asset. Its external
+download link must be inserted here before publishing:
+**BASE_IMAGE_URL_TODO** (alternatively, split parts — see
+[release checklist](https://github.com/vb3227/arctic-image-builder/blob/main/docs/RELEASE.md)).
 
-- Windows 10/11 x64, Rufus, UEFI boot with **Secure Boot disabled**.
-- A 32 GB+ USB drive or external SSD. Writing the image erases the drive.
-- Put the `.exe` and `Arctic-Builder-Base.img.zst` in the same folder.
+## Requirements
+
+- Windows 10/11 x64, **Rufus 4.7+** (https://rufus.ie/).
+- USB stick or external SSD **32 GB+**.
+- Target PC: UEFI with **Secure Boot disabled**.
+- Internet on first boot — Arctic downloads Minecraft files and Java.
+- Put `Arctic-Image-Builder-Combined.exe` and `Arctic-Builder-Base.img.zst`
+  in the same folder.
 
 ## Getting started
 
-1. Run `Arctic-Image-Builder-Combined.exe`.
-2. Pick a preset (clean or optimized) or your own Minecraft pack.
-3. Choose the Minecraft version and loader; keep the suggested output name.
-4. Press **Build image**, then flash the generated `.img.zst` with Rufus 4.7+
-   (GPT / UEFI non-CSM / DD mode) — full step-by-step:
-   [Flashing with Rufus](README.md#flashing-with-rufus).
-5. Boot in UEFI, choose language/theme/Wi-Fi in the Arctic menu, then launch
-   Minecraft. Game files and Java download on first launch. Offline nick:
-   `_Inchek_` — no Microsoft account needed.
+1. Run the builder. It detects the base image next to itself automatically.
+2. Choose a preset (clean or optimized) or your own Minecraft pack/folder.
+3. Pick the Minecraft version and loader/loader version from the official lists.
+4. Press **Build image**. Wait for "Image ready".
+5. Flash the generated `Arctic-Minecraft-USB.img.zst` with Rufus (below).
+6. Boot in UEFI, choose language/theme/Wi-Fi in the Arctic menu, then
+   **Launch Minecraft**. The offline nickname is `_Inchek_` — no Microsoft
+   account is needed.
 
-Full documentation: [README](README.md).
+## Flashing with Rufus (step by step)
+
+The output is a compressed **raw disk image** (GPT + EFI), not an ISO.
+Rufus 4.7+ decompresses `.img.zst` on the fly — no manual unpacking needed.
+
+1. Start Rufus 4.7+ (portable `rufus.exe` is fine).
+2. Connect the target 32 GB+ drive. **Everything on it will be erased.**
+3. **Device:** select that drive; verify by capacity and model name. If an
+   external SSD is not listed, enable listing of USB hard drives in the device
+   dropdown / advanced options or try another port (avoid a hub).
+4. **Boot selection:** click **SELECT** and choose the generated
+   `Arctic-Minecraft-USB.img.zst`.
+5. Confirm: **Partition scheme = GPT**, **Target system = UEFI (non-CSM)**,
+   **File system = FAT32** (leave defaults). Optionally set volume label `ARCTIC`.
+6. If asked for a mode, choose **DD Image mode** (byte-for-byte disk image).
+7. Click **START**, confirm the erase warning with **OK**. Wait for **READY**;
+   do not unplug or suspend the PC during the write.
+8. Close Rufus and safely eject the drive.
+
+**First boot:** disable Secure Boot, open the boot menu (F12, sometimes Esc/F11),
+select the `UEFI:` entry with the drive's name. If it boots into Windows, change
+the boot order in firmware.
+
+**If it will not boot:** check Secure Boot is off, pick the UEFI entry (not
+legacy), re-flash with GPT / DD mode, try a USB 2.0 port. For a drive much
+larger than the image, the backup GPT can be stale — from CachyOS Live run
+`sudo sgdisk -e /dev/sdX` (replace `sdX` carefully).
 
 ## Notes
 
-- OptiFine is not bundled; the button opens its official site.
-- Mods from your pack are the only mods injected — nothing is added to a clean profile.
-- Video guide: coming soon.
-
-## Checksums
-
-Verify with `Get-FileHash -Algorithm SHA256 <file>` in PowerShell and compare
-with the `.sha256` files attached to this release.
+- OptiFine is not bundled; the button opens its official site (author's license).
+- Only mods from the selected pack are injected; a clean profile stays clean.
+- Verify downloads with `Get-FileHash -Algorithm SHA256 <file>` in PowerShell
+  and compare with the attached `.sha256` files.
+- Video guide: coming soon (shot list is in the repository).
