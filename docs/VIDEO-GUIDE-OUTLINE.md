@@ -9,8 +9,9 @@ whole screen at native resolution so the file picker and Rufus are readable.
    Minecraft version, loader and loader version fields, OptiFine button.
 3. **Build (1:15-2:15)** — select the clean preset, press **Build image**,
    show the progress bar and the "Image ready" dialog.
-4. **Flash (2:15-3:00)** — open the `.img.zst` in Rufus, select the drive,
-   mention that all data on it will be erased, start writing.
+4. **Flash (2:15-3:00)** — open the `.img.zst` in Rufus 4.7+, select the drive,
+   show GPT / UEFI (non-CSM) / DD mode, mention that all data on it will be
+   erased, start writing and wait for READY.
 5. **First boot (3:00-4:15)** — UEFI boot, language/theme selection, Wi-Fi list,
    **Launch Minecraft**, note the one-time download and the offline nick
    `_Inchek_`.

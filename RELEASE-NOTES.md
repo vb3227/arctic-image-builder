@@ -25,7 +25,9 @@ English UI, flat dark Arch-inspired design, same reliable profile injection.
 1. Run `Arctic-Image-Builder-Combined.exe`.
 2. Pick a preset (clean or optimized) or your own Minecraft pack.
 3. Choose the Minecraft version and loader; keep the suggested output name.
-4. Press **Build image**, then open the generated `.img.zst` in Rufus.
+4. Press **Build image**, then flash the generated `.img.zst` with Rufus 4.7+
+   (GPT / UEFI non-CSM / DD mode) — full step-by-step:
+   [Flashing with Rufus](README.md#flashing-with-rufus).
 5. Boot in UEFI, choose language/theme/Wi-Fi in the Arctic menu, then launch
    Minecraft. Game files and Java download on first launch. Offline nick:
    `_Inchek_` — no Microsoft account needed.

@@ -54,13 +54,62 @@ flat dark theme with Arch Linux blue accents.
    - choose the Minecraft version and the loader/loader version (lists load from
      official servers on startup);
    - keep the suggested output name and press **Build image**.
-4. Open the resulting `Arctic-Minecraft-USB.img.zst` in **Rufus**, select your
-   external drive and start. **This erases everything on the selected drive.**
+4. Flash the generated `Arctic-Minecraft-USB.img.zst` with Rufus — see
+   [Flashing with Rufus](#flashing-with-rufus) below.
 5. Boot the drive in UEFI mode (F12 boot menu). In the Arctic menu:
    - choose English/Russian and the red-black/blue theme;
    - pick a Wi-Fi network from the detected list;
    - press **Launch Minecraft**. First launch downloads game files and Java.
    The offline nickname is `_Inchek_`; no Microsoft account is used.
+
+## Flashing with Rufus
+
+The output `.img.zst` is a compressed **raw disk image** (GPT + EFI), not an ISO.
+Rufus **4.7 or newer** can decompress `.img.zst` on the fly and write it directly —
+no manual unpacking to a 16 GB `.img` is needed.
+
+1. Download the portable `rufus.exe` from [rufus.ie](https://rufus.ie/) (4.7+).
+   No installation is required.
+2. Connect the target USB stick / external SSD (**32 GB+**). Copy any important
+   files off it first — **everything on it will be erased**.
+3. Start Rufus. In **Device**, select that drive. Verify it by capacity and
+   model name. If an external SSD is not listed, use the device dropdown /
+   advanced option to include USB hard drives, or try another USB port (avoid a
+   hub).
+4. Under **Boot selection**, click **SELECT** and choose the generated
+   `Arctic-Minecraft-USB.img.zst`. Rufus recognizes it as a compressed bootable
+   disk image.
+5. Confirm the settings Rufus fills in:
+   - **Partition scheme:** `GPT`
+   - **Target system:** `UEFI (non-CSM)` — do **not** choose MBR/BIOS;
+   - **File system:** FAT32 (or "Large FAT32") — leave the defaults;
+   - optionally set **Volume label** to `ARCTIC`.
+6. If Rufus asks for a write mode, choose **DD Image mode** (a byte-for-byte
+   disk image). For compressed images Rufus normally selects this automatically.
+7. Click **START**, read the warning, and confirm with **OK**. The drive is
+   wiped immediately.
+8. Wait for the progress bar to finish and the status to show **READY**
+   (this can take a while — it is decompressing and writing ~16 GB). Do not
+   unplug the drive or suspend the PC during the write.
+9. Close Rufus and safely eject the drive.
+
+**First boot**
+
+- Disable **Secure Boot** in firmware (the bootloader is not signed).
+- Plug the drive in, power on and open the boot menu (**F12**, sometimes Esc/F11).
+- Choose the entry that starts with **`UEFI:`** and has the drive's name.
+- If the PC boots straight into Windows, change the boot order in firmware or
+  use the one-time boot menu again.
+
+**Troubleshooting**
+
+| Symptom | Check |
+| --- | --- |
+| Drive not shown in Rufus | Enable listing of USB hard drives, try a different port, avoid hubs |
+| "Write error" / decompression failure | Re-download the builder output, verify its `.sha256`, try another port |
+| No boot entry | Secure Boot must be off; pick the `UEFI:` entry, not the legacy one |
+| Stops at firmware logo | Use USB 2.0 port; re-flash; check that the image finished with READY |
+| Drive much larger than the image | Backup GPT may be stale; from CachyOS Live run `sudo sgdisk -e /dev/sdX` (replace `sdX` carefully) |
 
 ## About the base image
 
