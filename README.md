@@ -13,7 +13,9 @@ build without rebuilding the image from scratch.
 This release is the **Arch Edition**: the builder UI is now English and uses a
 flat dark theme with Arch Linux blue accents.
 
-[UI preview (text description)](docs/ui-preview.md)
+![Arch Edition interface](docs/ui-preview.png)
+
+([Text description of the UI](docs/ui-preview.md))
 
 ## Features
 
@@ -139,3 +141,5 @@ The builder source is MIT-licensed (see [LICENSE](LICENSE)). Minecraft, Fabric,
 Forge, NeoForge, CachyOS/Arch Linux and the mods in the optimized preset belong
 to their respective owners and keep their own licenses. OptiFine is not
 redistributed. The offline nickname `_Inchek_` is used only for local play.
+
+If this tool helped you, please star the repository — it helps others find it.
