@@ -111,6 +111,20 @@ no manual unpacking to a 16 GB `.img` is needed.
 | Stops at firmware logo | Use USB 2.0 port; re-flash; check that the image finished with READY |
 | Drive much larger than the image | Backup GPT may be stale; from CachyOS Live run `sudo sgdisk -e /dev/sdX` (replace `sdX` carefully) |
 
+## Which component is which
+
+- **Arctic Launcher** (Rust) is the actual game launcher: it installs Minecraft
+  and Java, manages profiles and performs the offline login. It ships inside
+  the base image and is not part of this repository.
+- `arctic-menu-ui` is the graphical front-end shown at boot (language, theme,
+  Wi-Fi list, FPS options, Modrinth catalog). It is a Python/Tkinter wrapper
+  that calls Arctic Launcher.
+- **Rustcraft** is a separate Rust Minecraft client that can be launched
+  instead of Java Minecraft when its binary is present in the profile.
+
+The builder in this repository (`arctic-builder.py`) is also Python/Tkinter and
+only injects Minecraft profiles into the base image.
+
 ## About the base image
 
 `Arctic-Builder-Base.img.zst` is about 2.59 GiB. GitHub limits a single release

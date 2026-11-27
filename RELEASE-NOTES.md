@@ -20,6 +20,13 @@ download link must be inserted here before publishing:
 **BASE_IMAGE_URL_TODO** (alternatively, split parts — see
 [release checklist](https://github.com/vb3227/arctic-image-builder/blob/main/docs/RELEASE.md)).
 
+## Components
+
+Arctic Launcher (Rust) inside the base image handles Minecraft, Java and the
+offline login. `arctic-menu-ui` (Python/Tkinter) is the boot menu in front of
+it; Rustcraft is a separate Rust game client. This repository contains only
+the Python image builder, not the launcher source.
+
 ## Requirements
 
 - Windows 10/11 x64, **Rufus 4.7+** (https://rufus.ie/).
