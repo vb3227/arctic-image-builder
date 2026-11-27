@@ -14,11 +14,11 @@ Repository and full documentation: https://github.com/vb3227/arctic-image-builde
 - `Arctic-Builder-Base.img.zst.sha256` — SHA-256 of the OS template:
   `759e4b0ec6ab42a54bd95db966377ff3a48b844c6e4e3e92b34ea45ea31870c8`
 
-**The base image itself is not attached:** `Arctic-Builder-Base.img.zst` is
-~2.59 GiB, and GitHub allows under 2 GiB per release asset. Its external
-download link must be inserted here before publishing:
-**BASE_IMAGE_URL_TODO** (alternatively, split parts — see
-[release checklist](https://github.com/vb3227/arctic-image-builder/blob/main/docs/RELEASE.md)).
+**The base image is distributed separately:** `Arctic-Builder-Base.img.zst` is
+~2.59 GiB, and GitHub allows under 2 GiB per release asset, so it cannot be
+attached here. Its checksum is attached as `Arctic-Builder-Base.img.zst.sha256`;
+download instructions and split-part options are in the
+[release checklist](https://github.com/vb3227/arctic-image-builder/blob/main/docs/RELEASE.md).
 
 ## Components
 
