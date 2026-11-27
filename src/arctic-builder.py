@@ -350,8 +350,19 @@ def configure_styles(app):
                     foreground=FG, arrowcolor=ACCENT, bordercolor="#303740",
                     lightcolor="#303740", darkcolor="#303740", insertcolor=FG,
                     padding=(8, 5))
+    # "clam" gives readonly comboboxes a white field unless every state is mapped.
+    style.map("TCombobox",
+              fieldbackground=[("readonly", PANEL_BG), ("disabled", PANEL_BG),
+                               ("focus", PANEL_BG), ("!focus", PANEL_BG)],
+              background=[("readonly", PANEL_BG), ("disabled", PANEL_BG)],
+              foreground=[("readonly", FG), ("disabled", FG), ("focus", FG)],
+              selectbackground=[("readonly", PANEL_BG), ("focus", ACCENT)],
+              selectforeground=[("readonly", FG), ("focus", "#ffffff")],
+              arrowcolor=[("readonly", ACCENT), ("disabled", ACCENT)])
     style.configure("TEntry", fieldbackground=PANEL_BG, foreground=FG,
                     insertcolor=FG, bordercolor="#303740", padding=(8, 5))
+    style.map("TEntry", fieldbackground=[("focus", PANEL_BG), ("!focus", PANEL_BG)],
+              foreground=[("focus", FG), ("!focus", FG)])
     style.configure("TProgressbar", troughcolor=PANEL_BG, background=ACCENT,
                     bordercolor=PANEL_BG, lightcolor=ACCENT, darkcolor=ACCENT,
                     thickness=8)
