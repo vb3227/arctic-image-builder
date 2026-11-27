@@ -1,0 +1,7 @@
+# Runtime dependencies (embedded into the Windows executable at build time)
+pyfatfs==1.1.0
+fs==2.4.16
+zstandard==0.25.0
+
+# Build-only dependency (not needed to run the .exe)
+pyinstaller==6.13.0

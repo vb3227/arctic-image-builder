@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.spec
+.venv/
+venv/
+
+# Local build artifacts
+build/
+dist/
+output/
+*.log
+
+# Large binary deliverables — published as GitHub Release assets, never in Git
+*.img
+*.img.zst
+*.img.xz
+*.exe
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
