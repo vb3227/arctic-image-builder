@@ -16,12 +16,11 @@ Repository and full documentation: https://github.com/vb3227/arctic-image-builde
 
 **The base image is distributed separately:** `Arctic-Builder-Base.img.zst` is
 2 784 725 212 bytes (~2.59 GiB, a complete 16 GiB disk image), and GitHub allows
-under 2 GiB per release asset. It is attached as two parts:
-`Arctic-Builder-Base.img.zst.part01` (1 992 294 400 bytes) and
-`Arctic-Builder-Base.img.zst.part02` (792 430 812 bytes). Rejoin them in Windows
-PowerShell with `cmd /c copy /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02 Arctic-Builder-Base.img.zst`,
+under 2 GiB per release asset. It is attached as six parts (~470 MB each):
+`Arctic-Builder-Base.img.zst.part01` … `Arctic-Builder-Base.img.zst.part06`. Rejoin them in Windows
+PowerShell with `cmd /c copy /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02+Arctic-Builder-Base.img.zst.part03+Arctic-Builder-Base.img.zst.part04+Arctic-Builder-Base.img.zst.part05+Arctic-Builder-Base.img.zst.part06 Arctic-Builder-Base.img.zst`,
 then compare `Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst` with
-the hash above. Older 534 MB parts were incomplete and are replaced.
+the hash above. Older 534 MB and 2-part sets were incomplete and are replaced.
 The builder now rejects an incomplete template against its `.sha256` sidecar
 instead of failing with "Disk image ends before the end of the GPT".
 The OS menu inside this base uses the Arch Linux blue design; the old
