@@ -13,7 +13,7 @@
   removed the "Your game. Your world." slogan and replaced it with a clickable
   GitHub link plus a request to star the repository. Both themes now use Arch
   colours.
-- Base image SHA-256: `4a41b5eee02defe9cb470aed1e140321a73dc8641ae5bc01cb1f96516c094252`.
+- Base image SHA-256: `e20ef6d921e8fac6045e7ed71fd0c7bd2b38537089623acc577c958e74de5b7c`.
 - Rebuilt `Arctic-Image-Builder-Combined.exe` with the fix.
 
 ## v2.0-arch — Arch Edition (2026-11-27)
