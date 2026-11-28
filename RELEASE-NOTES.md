@@ -10,15 +10,20 @@ Repository and full documentation: https://github.com/vb3227/arctic-image-builde
   accents, clean + optimized Fabric presets embedded, official version/loader
   lists, offline profile injection.
 - `Arctic-Image-Builder-Combined.exe.sha256` — SHA-256 of the builder:
-  `d256a1bc1d1cae5c65a942b920a17b0b18fe6ab097a185151df713171ff5e926`
+  `d0b104b2d0da643084814dbeee7bb0c6e165d2f8452c63811b4c49f006a3467d`
 - `Arctic-Builder-Base.img.zst.sha256` — SHA-256 of the OS template:
-  `759e4b0ec6ab42a54bd95db966377ff3a48b844c6e4e3e92b34ea45ea31870c8`
+  `cb2f8eaacdbb59813308f2530e0f26279fa1d7e3f1f0cd9196bffeb06f6b60d2`
 
 **The base image is distributed separately:** `Arctic-Builder-Base.img.zst` is
-~2.59 GiB, and GitHub allows under 2 GiB per release asset, so it cannot be
-attached here. Its checksum is attached as `Arctic-Builder-Base.img.zst.sha256`;
-download instructions and split-part options are in the
-[release checklist](https://github.com/vb3227/arctic-image-builder/blob/main/docs/RELEASE.md).
+2 784 695 467 bytes (~2.59 GiB, a complete 16 GiB disk image), and GitHub allows
+under 2 GiB per release asset. It is attached as two parts:
+`Arctic-Builder-Base.img.zst.part01` (1 992 294 400 bytes) and
+`Arctic-Builder-Base.img.zst.part02` (792 401 067 bytes). Rejoin them in Windows
+PowerShell with `cmd /c copy /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02 Arctic-Builder-Base.img.zst`,
+then compare `Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst` with
+the hash above. Older 534 MB parts were incomplete and are replaced.
+The builder now rejects an incomplete template against its `.sha256` sidecar
+instead of failing with "Disk image ends before the end of the GPT".
 
 ## Components
 
@@ -35,6 +40,7 @@ the Python image builder, not the launcher source.
 - Internet on first boot — Arctic downloads Minecraft files and Java.
 - Put `Arctic-Image-Builder-Combined.exe` and `Arctic-Builder-Base.img.zst`
   in the same folder.
+- About 6 GB of free disk space for the build (base image plus compressed result).
 
 ## Getting started
 

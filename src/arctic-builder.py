@@ -97,14 +97,49 @@ def get_loader_versions(loader, game_version):
     return []
 
 
-def copy_bytes(src, dst, length, progress=lambda n: None):
+def copy_bytes(src, dst, length, progress=lambda n: None, what="The disk image"):
     while length:
         data = src.read(min(CHUNK, length))
         if not data:
-            raise ValueError("Disk image ends before the end of the GPT.")
+            raise ValueError(f"{what} is truncated: {length} bytes are missing.")
         dst.write(data)
         length -= len(data)
         progress(len(data))
+
+
+def verify_template(path):
+    """Reject an incomplete base image before any expensive work starts.
+
+    An interrupted download decompresses to fewer bytes than its GPT declares,
+    which otherwise surfaced much later as a vague GPT error.  When a .sha256
+    sidecar sits next to the template, compare against it first.
+    """
+    sidecar = path.with_name(path.name + ".sha256")
+    if not sidecar.is_file():
+        return
+    try:
+        expected = sidecar.read_text(encoding="utf-8-sig", errors="ignore").split()[0].lower()
+    except (OSError, IndexError):
+        return
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        return
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(CHUNK), b""):
+            digest.update(block)
+    actual = digest.hexdigest()
+    if actual != expected:
+        raise ValueError(
+            f"{path.name} is incomplete or corrupted.\n\n"
+            f"SHA-256:  {actual}\n"
+            f"Expected: {expected}  ({sidecar.name})\n\n"
+            "Download the base image again from the release page, rejoin the parts "
+            "if it was split\n"
+            "(cmd /c copy /b Arctic-Builder-Base.img.zst.part01+"
+            "Arctic-Builder-Base.img.zst.part02 Arctic-Builder-Base.img.zst)\n"
+            "and verify the hash before building. If you deliberately use a "
+            "different template,\nremove or update the .sha256 file next to it."
+        )
 
 
 def template_stream(path, stack):
@@ -112,7 +147,11 @@ def template_stream(path, stack):
         return stack.enter_context(lzma.open(path, "rb"))
     raw = stack.enter_context(path.open("rb"))
     if path.suffix == ".zst":
-        return stack.enter_context(zstd.ZstdDecompressor().stream_reader(raw, closefd=False))
+        # The builder writes multi-frame streams when zstd uses worker threads;
+        # make sure a complete template is read past every frame.
+        return stack.enter_context(zstd.ZstdDecompressor().stream_reader(
+            raw, closefd=False, read_across_frames=True
+        ))
     return raw
 
 
@@ -267,16 +306,27 @@ def build(template, source, output, version, loader_type, loader_version,
     with tempfile.TemporaryDirectory(prefix="arctic-", dir=output.parent) as folder, contextlib.ExitStack() as stack:
         scratch = Path(folder)
         payload, efi, stage = (scratch / name for name in ("pack.zip", "efi.img", "result"))
+        progress("Checking base image", 0)
+        verify_template(template)
         progress("Packaging profile", 0)
         name = package(source, payload, version, loader_type, loader_version)
         src = template_stream(template, stack)
         prefix = src.read(64 * 1024)
         offset, length, disk_size = esp_layout(prefix)
         # The result is a compressed stream, not a raw copy of the disk: it is
-        # about the size of the template, not template + EFI partition.
-        needed = min(template.stat().st_size, 4 * 1024**3) + payload.stat().st_size + 128 * 1024**2
-        if shutil.disk_usage(output.parent).free < needed:
-            raise ValueError("Not enough free disk space to build the image.")
+        # about the size of the template, not template + EFI partition.  The peak
+        # is the template plus the compressed result (the temporary EFI copy is
+        # removed before the final pass), so require roughly twice the template
+        # size before starting.
+        needed = min(template.stat().st_size, 4 * 1024**3) * 2 + payload.stat().st_size + 256 * 1024**2
+        free = shutil.disk_usage(output.parent).free
+        if free < needed:
+            raise ValueError(
+                f"Not enough free disk space: this build needs about "
+                f"{needed / 1024**3:.1f} GiB free, but only {free / 1024**3:.1f} GiB "
+                f"is available on {output.parent}.\n\n"
+                "Free some space or choose an output folder on another drive."
+            )
         outer = stack.enter_context(stage.open("xb"))
         # Do not pledge the GPT-derived size to zstd.  Some templates report a
         # disk size that differs from the bytes exposed by their compressed
@@ -286,9 +336,16 @@ def build(template, source, output, version, loader_type, loader_version,
             outer, closefd=False
         ))
         writer.write(prefix)
-        copy_bytes(src, writer, offset - len(prefix))
-        with efi.open("xb") as partition:
-            copy_bytes(src, partition, length)
+        try:
+            copy_bytes(src, writer, offset - len(prefix), what=template.name)
+            with efi.open("xb") as partition:
+                copy_bytes(src, partition, length, what=template.name)
+        except ValueError as error:
+            raise ValueError(
+                f"{template.name} is incomplete or not a valid Arctic image.\n\n"
+                f"{error}\n\n"
+                "Download the base image again and verify its SHA-256 before building."
+            ) from error
         progress("Adding profile to image", 5)
         with PyFatFS(str(efi)) as fat:
             if not fat.isfile("/ARCTIC.ID") or fat.readtext("/ARCTIC.ID").strip() != "ARCTIC-PACK-1":
@@ -317,7 +374,16 @@ def build(template, source, output, version, loader_type, loader_version,
                 progress("Compressing boot image", min(99, percent))
                 last = percent
 
-        copy_bytes(src, writer, disk_size - count, report)
+        try:
+            copy_bytes(src, writer, disk_size - count, report, what=template.name)
+        except ValueError as error:
+            raise ValueError(
+                f"{template.name} is incomplete: it decompresses to {count} bytes, "
+                f"but its GPT describes a {disk_size}-byte disk "
+                f"({disk_size - count} bytes missing).\n\n"
+                "Download the base image again, rejoin the parts if it was split "
+                "and verify its SHA-256 before building."
+            ) from error
         if src.read(1):
             raise ValueError("Actual template size does not match the GPT.")
         stack.close()

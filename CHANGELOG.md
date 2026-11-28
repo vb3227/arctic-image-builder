@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — build error fix (2026-11-28)
+
+- The builder verifies the base image against its `.sha256` sidecar before
+  starting, and reports an incomplete/truncated template with its actual and
+  expected size instead of the vague "Disk image ends before the end of the GPT".
+- Multi-frame zstd templates are read completely (`read_across_frames=True`).
+- The free-space precheck now accounts for the template plus the compressed
+  result (~6 GB) and reports both the requirement and the available space.
+- Restored the complete base image (SHA-256 `cb2f8ea…`, 2 784 695 467 bytes,
+  decompressing to a 16 GiB disk) over the incomplete 1 069 190 144-byte copy.
+- Rebuilt `Arctic-Image-Builder-Combined.exe` with the fix.
+
 ## v2.0-arch — Arch Edition (2026-11-27)
 
 - Rebuilt `Arctic-Image-Builder-Combined.exe` from `src/arctic-builder.py`.
