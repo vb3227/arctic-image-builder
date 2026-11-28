@@ -26,8 +26,8 @@ Edition* should appear) and that `Arctic-Builder-Base.img.zst` is detected in th
 | --- | --- | --- |
 | `Arctic-Image-Builder-Combined.exe` | ~33 MB | Yes |
 | `Arctic-Image-Builder-Combined.exe.sha256` | 99 B | Yes |
-| `Arctic-Builder-Base.img.zst.part01` to `.part06` | 2,784,725,212 bytes total in v2.0-arch | Yes |
-| `Arctic-Builder-Base.img.zst.sha256` | text | Yes, checksum of the assembled image |
+| `Arctic-Builder-Base-fixed.img.zst.part01` to `.part08` | 1,872,837,864 bytes total in v2.0-arch | Yes |
+| `Arctic-Builder-Base-fixed.img.zst.sha256` | text | Yes, checksum of the assembled image |
 | `Arctic-Minecraft-USB.img.zst` | ~2.59 GiB | No — generated on the user's machine |
 | `presets/*.zip` | ~17 MB total | Optional (already embedded in the `.exe`) |
 
@@ -35,8 +35,8 @@ Keep each asset under GitHub's 2 GiB limit. When a Base must be split, use raw
 parts and document the exact concatenation order. For the v2.0-arch layout:
 
 ```bash
-split -b 470000000 --numeric-suffixes=1 --suffix-length=2 Arctic-Builder-Base.img.zst Arctic-Builder-Base.img.zst.part
-sha256sum Arctic-Builder-Base.img.zst > Arctic-Builder-Base.img.zst.sha256
+split -b 234881024 --numeric-suffixes=1 --suffix-length=2 Arctic-Builder-Base-fixed.img.zst Arctic-Builder-Base-fixed.img.zst.part
+sha256sum Arctic-Builder-Base-fixed.img.zst > Arctic-Builder-Base-fixed.img.zst.sha256
 ```
 
 Never commit `*.img.zst`, `*.img.xz` or `*.exe` into Git — `.gitignore` handles it.
@@ -50,7 +50,7 @@ gh release create v2.0-arch `
   --title "Arctic Image Builder v2.0 — Arch Edition" `
   --notes-file RELEASE-NOTES.md `
   Arctic-Image-Builder-Combined.exe Arctic-Image-Builder-Combined.exe.sha256 `
-  Arctic-Builder-Base.img.zst.sha256 (Get-ChildItem Arctic-Builder-Base.img.zst.part*).Name
+  Arctic-Builder-Base-fixed.img.zst.sha256 (Get-ChildItem Arctic-Builder-Base-fixed.img.zst.part*).Name
 ```
 
 `RELEASE-NOTES.md` must list the Base assets, assembly command, and checksums,

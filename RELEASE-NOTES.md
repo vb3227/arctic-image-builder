@@ -1,66 +1,54 @@
 # Arctic Image Builder v2.0 — Arch Edition
 
-English interface, flat dark Arch-inspired design, same reliable profile injection.
+Windows image builder and an Arctic OS Base with an English-first, Arch-blue
+boot menu. The menu links to GitHub and asks users to star the project.
 
-Repository and full documentation: https://github.com/vb3227/arctic-image-builder
+## Download the corrected Base
 
-## What is in this release
+The **eight files with `-fixed` in the name** are the working set. This Base
+fixes the graphical menu startup failure caused by Windows line endings.
+The menu was checked in a clean QEMU guest using the CachyOS LTS kernel.
 
-- `Arctic-Image-Builder-Combined.exe` — the builder. English UI, Arch blue
-  accents, clean + optimized Fabric presets embedded, official version/loader
-  lists, offline profile injection.
-- `Arctic-Image-Builder-Combined.exe.sha256` — SHA-256 of the builder:
-  `d0b104b2d0da643084814dbeee7bb0c6e165d2f8452c63811b4c49f006a3467d`
-- `Arctic-Builder-Base.img.zst.sha256` — SHA-256 of the complete OS template.
+- [Arctic-Builder-Base-fixed.img.zst.part01](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part01) — 234,881,024 bytes
+- [Arctic-Builder-Base-fixed.img.zst.part02](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part02) — 234,881,024 bytes
+- [Arctic-Builder-Base-fixed.img.zst.part03](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part03) — 234,881,024 bytes
+- [Arctic-Builder-Base-fixed.img.zst.part04](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part04) — 234,881,024 bytes
+- [Arctic-Builder-Base-fixed.img.zst.part05](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part05) — 234,881,024 bytes
+- [Arctic-Builder-Base-fixed.img.zst.part06](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part06) — 234,881,024 bytes
+- [Arctic-Builder-Base-fixed.img.zst.part07](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part07) — 234,881,024 bytes
+- [Arctic-Builder-Base-fixed.img.zst.part08](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.part08) — 228,670,696 bytes
 
-## Builder and OS menu fix (2026-11-28)
+- [Arctic-Builder-Base-fixed.img.zst.sha256](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Builder-Base-fixed.img.zst.sha256)
+- [Windows EXE](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Image-Builder-Combined.exe)
+- [Windows EXE SHA-256](https://github.com/vb3227/arctic-image-builder/releases/download/v2.0-arch/Arctic-Image-Builder-Combined.exe.sha256)
 
-The builder now checks the base image against its `.sha256` sidecar before
-starting, so an incomplete download is reported immediately instead of failing
-later with "Disk image ends before the end of the GPT". Multi-frame zstd
-templates are read completely, and the free-space check now accounts for the
-template plus the compressed result (about 6 GB).
+Assembled Base: **1,872,837,864 bytes**, SHA-256 `65c7c35be07c82da91b62072a5e83810c9e2030e49daf82649d4ebf219c221a9`.
 
-The OS menu inside the base image was restyled in **Arch Linux blue** (`#1793d1`
-on near-black graphite). The old "Your game. Your world." / "Твоя игра. Твой
-мир." headline was removed; the menu now shows
-`github.com/vb3227/arctic-image-builder` with a request to star the repository,
-and the headline is clickable. The Arch theme and English are the defaults.
-
-## Known issue in the split Base
-
-The uploaded six-part Base passes its checksum, but Windows line endings in arctic-menu-ui can stop its graphical menu from starting. A corrected Base can be built from the [Arctic OS sources](https://github.com/vb3227/arctic-image-builder/tree/main/os) by following [Build the Base image](https://github.com/vb3227/arctic-image-builder#build-the-base-image).
-
-## Base image — corrected 2026-11-28
-
-The parts previously attached here were an incomplete copy of the base image
-(1 069 190 144 bytes instead of 2 784 725 212). They have been replaced with the
-complete, restyled file. If you downloaded the old 2-part set, download all six parts
-again.
-
-SHA-256: `e20ef6d921e8fac6045e7ed71fd0c7bd2b38537089623acc577c958e74de5b7c`
-Size: 2 784 725 212 bytes. It decompresses to a complete 16 GiB disk image; the
-injected `ARCTIC.ZIP` carries `minecraft/options.txt`, and the `ARCTIC-PACK-1`
-marker and EFI layout are present. See the known menu issue above.
-
-The image is split into six parts:
-
-- `Arctic-Builder-Base.img.zst.part01` — 470 000 000 bytes
-- `Arctic-Builder-Base.img.zst.part02` — 470 000 000 bytes
-- `Arctic-Builder-Base.img.zst.part03` — 470 000 000 bytes
-- `Arctic-Builder-Base.img.zst.part04` — 470 000 000 bytes
-- `Arctic-Builder-Base.img.zst.part05` — 470 000 000 bytes
-- `Arctic-Builder-Base.img.zst.part06` — 434 725 212 bytes
-
-Rejoin them in Windows PowerShell (put all six parts in the same folder):
+From the download folder in PowerShell:
 
 ```powershell
-cmd /c copy /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02+Arctic-Builder-Base.img.zst.part03+Arctic-Builder-Base.img.zst.part04+Arctic-Builder-Base.img.zst.part05+Arctic-Builder-Base.img.zst.part06 Arctic-Builder-Base.img.zst
-Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst
+cmd /c copy /-y /b Arctic-Builder-Base-fixed.img.zst.part01+Arctic-Builder-Base-fixed.img.zst.part02+Arctic-Builder-Base-fixed.img.zst.part03+Arctic-Builder-Base-fixed.img.zst.part04+Arctic-Builder-Base-fixed.img.zst.part05+Arctic-Builder-Base-fixed.img.zst.part06+Arctic-Builder-Base-fixed.img.zst.part07+Arctic-Builder-Base-fixed.img.zst.part08 Arctic-Builder-Base-fixed.img.zst
+Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base-fixed.img.zst
+Get-FileHash -Algorithm SHA256 .\Arctic-Image-Builder-Combined.exe
 ```
 
-The printed hash must match the value above. Keep the resulting file next to
-`Arctic-Image-Builder-Combined.exe`.
+Compare the printed hashes with their matching `.sha256` files. Keep the
+assembled Base and its checksum file together. Select `Arctic-Builder-Base-fixed.img.zst`
+in the builder's **Base template** field.
+
+
+## Archive: original six-part Base
+
+The six older `Arctic-Builder-Base.img.zst.part01` through `.part06` files
+remain available for reference. Their checksums are valid, but the boot menu
+can fail to open. Download the eight **fixed** parts for a new installation.
+
+## Build from source
+
+The [Arctic OS source files](https://github.com/vb3227/arctic-image-builder/tree/main/os) and
+[CachyOS build instructions](https://github.com/vb3227/arctic-image-builder#build-the-base-image) cover building,
+compressing, and verifying the Base. The Windows builder has its own
+[build instructions](https://github.com/vb3227/arctic-image-builder#build-the-windows-exe).
 
 ## Components
 
@@ -75,16 +63,14 @@ the Python image builder, not the launcher source.
 - USB stick or external SSD **32 GB+**.
 - Target PC: UEFI with **Secure Boot disabled**.
 - Internet on first boot — Arctic downloads Minecraft files and Java.
-- Put `Arctic-Image-Builder-Combined.exe` and `Arctic-Builder-Base.img.zst`
-  in the same folder.
+- Keep the assembled `Arctic-Builder-Base-fixed.img.zst` with its matching checksum.
 - About **6 GB of free disk space** for the build (base image plus the
   compressed result).
 
 ## Getting started
 
-1. Download the builder, rejoin all six base-image parts as shown above, and
-   verify the checksum.
-2. Run the builder. It detects the base image next to itself automatically.
+1. Download the builder and the eight fixed Base parts. Assemble and verify them above.
+2. Run the builder and select `Arctic-Builder-Base-fixed.img.zst` in **Base template**.
 3. Choose a preset (clean or optimized) or your own Minecraft pack/folder.
 4. Pick the Minecraft version and loader/loader version from the official lists.
 5. Press **Build image**. Wait for "Image ready".

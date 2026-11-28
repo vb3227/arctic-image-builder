@@ -32,7 +32,7 @@ flat dark theme with Arch Linux blue accents.
 ## Requirements
 
 - Windows 10/11 x64.
-- `Arctic-Image-Builder-Combined.exe` and `Arctic-Builder-Base.img.zst` **in the same folder**.
+- `Arctic-Image-Builder-Combined.exe`, the assembled Base, and its SHA-256 file.
 - A USB stick or external SSD of **32 GB or more** and [Rufus](https://rufus.ie/).
 - UEFI boot with **Secure Boot disabled** (the bootloader is not signed).
 - Internet access on first boot: Arctic downloads Minecraft files and Java.
@@ -44,7 +44,7 @@ flat dark theme with Arch Linux blue accents.
 1. From the [latest release](../../releases/latest), download the Windows EXE,
    both SHA-256 files and every listed Base part. Assemble and verify the
    template as described in [About the base image](#about-the-base-image).
-2. Put both files in one folder and run the `.exe`.
+2. Run the `.exe` and select the assembled fixed Base in **Base template**.
 3. In the builder:
    - pick a preset or your own pack/folder;
    - choose the Minecraft version and the loader/loader version (lists load from
@@ -124,24 +124,26 @@ only injects Minecraft profiles into the base image.
 
 ## About the base image
 
-Download all parts from the **same** release. For `v2.0-arch` there are six
-parts, numbered `.part01` through `.part06`. From their folder in PowerShell:
+Use the eight **fixed** parts `.part01` through `.part08` and
+`Arctic-Builder-Base-fixed.img.zst.sha256` from the [latest release](https://github.com/vb3227/arctic-image-builder/releases/tag/v2.0-arch).
+The old six-part set is archived on the same page and contains a menu startup
+bug. Assemble only the eight parts with the `-fixed` prefix.
+
+From the download folder in PowerShell:
 
 ```powershell
-cmd /c copy /-y /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02+Arctic-Builder-Base.img.zst.part03+Arctic-Builder-Base.img.zst.part04+Arctic-Builder-Base.img.zst.part05+Arctic-Builder-Base.img.zst.part06 Arctic-Builder-Base.img.zst
-Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst
+cmd /c copy /-y /b Arctic-Builder-Base-fixed.img.zst.part01+Arctic-Builder-Base-fixed.img.zst.part02+Arctic-Builder-Base-fixed.img.zst.part03+Arctic-Builder-Base-fixed.img.zst.part04+Arctic-Builder-Base-fixed.img.zst.part05+Arctic-Builder-Base-fixed.img.zst.part06+Arctic-Builder-Base-fixed.img.zst.part07+Arctic-Builder-Base-fixed.img.zst.part08 Arctic-Builder-Base-fixed.img.zst
+Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base-fixed.img.zst
 Get-FileHash -Algorithm SHA256 .\Arctic-Image-Builder-Combined.exe
 ```
 
-Compare both hashes with the matching `.sha256` assets from the release. Keep
-the assembled Base and its sidecar beside the EXE. The assembled Base expands
-to a 16 GiB GPT disk image. Allow space for the downloaded parts, assembled
-Base, and the builder's reported free-space requirement before building.
+Compare the printed hashes with their matching `.sha256` files. Keep the
+assembled Base and its checksum file together. Select `Arctic-Builder-Base-fixed.img.zst`
+in the builder's **Base template** field.
 
-The `v2.0-arch` Base contains an English-first Arch-blue boot menu, but its menu
-file was published with Windows line endings and can exit before showing the
-interface. For a Base with corrected line endings, see
-[Build the Base image](#build-the-base-image).
+The assembled Base expands to a 16 GiB GPT disk image. Allow space for the
+downloaded parts, assembled Base, and the builder's reported free-space
+requirement before building.
 
 ## Custom packs
 
@@ -178,8 +180,9 @@ python -m pip install -r requirements.txt
 
 The script installs `pyfatfs` into `build\deps`, runs PyInstaller and writes the
 new executable plus its `.sha256` into the bundle folder. The presets are
-embedded into the executable via `--add-data`. Put an assembled Base in the
-bundle folder before running the script.
+embedded into the executable via `--add-data`. The build script expects the
+assembled Base at `Arctic-Builder-Base.img.zst` in the bundle folder. Use that
+filename for the fixed Base in the build bundle.
 
 Offline unit checks:
 
