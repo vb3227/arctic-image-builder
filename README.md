@@ -41,13 +41,9 @@ flat dark theme with Arch Linux blue accents.
 
 ## Quick start
 
-1. Download both files from the [latest release](../../releases/latest):
-   - `Arctic-Image-Builder-Combined.exe` — the builder;
-   - `Arctic-Builder-Base.img.zst` — the OS template (see the note below).
-   Verify them with the `.sha256` sidecars:
-   ```powershell
-   Get-FileHash -Algorithm SHA256 .\Arctic-Image-Builder-Combined.exe
-   ```
+1. From the [latest release](../../releases/latest), download the Windows EXE,
+   both SHA-256 files and every listed Base part. Assemble and verify the
+   template as described in [About the base image](#about-the-base-image).
 2. Put both files in one folder and run the `.exe`.
 3. In the builder:
    - pick a preset or your own pack/folder;
@@ -57,7 +53,8 @@ flat dark theme with Arch Linux blue accents.
 4. Flash the generated `Arctic-Minecraft-USB.img.zst` with Rufus — see
    [Flashing with Rufus](#flashing-with-rufus) below.
 5. Boot the drive in UEFI mode (F12 boot menu). In the Arctic menu:
-   - choose English/Russian and the red-black/blue theme;
+   - the Arch theme and English are selected on first boot. You can change
+     the language to Russian or switch to the Slate theme;
    - pick a Wi-Fi network from the detected list;
    - press **Launch Minecraft**. First launch downloads game files and Java.
    The offline nickname is `_Inchek_`; no Microsoft account is used.
@@ -127,11 +124,24 @@ only injects Minecraft profiles into the base image.
 
 ## About the base image
 
-`Arctic-Builder-Base.img.zst` is about 2.59 GiB. GitHub limits a single release
-asset to under 2 GiB, so it cannot be attached to the release directly. The
-[release notes](../../releases/latest) link to an external copy (or to split
-parts). Keep the file next to the `.exe` — the builder also looks in its parent
-folder and in `~/Downloads/Arctic-Image-Builder`.
+Download all parts from the **same** release. For `v2.0-arch` there are six
+parts, numbered `.part01` through `.part06`. From their folder in PowerShell:
+
+```powershell
+cmd /c copy /-y /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02+Arctic-Builder-Base.img.zst.part03+Arctic-Builder-Base.img.zst.part04+Arctic-Builder-Base.img.zst.part05+Arctic-Builder-Base.img.zst.part06 Arctic-Builder-Base.img.zst
+Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst
+Get-FileHash -Algorithm SHA256 .\Arctic-Image-Builder-Combined.exe
+```
+
+Compare both hashes with the matching `.sha256` assets from the release. Keep
+the assembled Base and its sidecar beside the EXE. The assembled Base expands
+to a 16 GiB GPT disk image. Allow space for the downloaded parts, assembled
+Base, and the builder's reported free-space requirement before building.
+
+The `v2.0-arch` Base contains an English-first Arch-blue boot menu, but its menu
+file was published with Windows line endings and can exit before showing the
+interface. For a Base with corrected line endings, see
+[Build the Base image](#build-the-base-image).
 
 ## Custom packs
 
@@ -154,15 +164,12 @@ Example `instance.json`:
 
 ## Updating an installed system
 
-Menu, language, theme, FPS and Modrinth updates for an already installed Arctic
-OS are shipped as `Arctic-Menu-Update-RedBlack.zip`. Boot from CachyOS Live,
-mount the SSD root at `/mnt`, unpack the update and run:
-
-```bash
-sudo bash cachyos/update-graphical-menu.sh /mnt
-```
+The current menu is in the [Arctic OS sources](os/). Back up an installed
+system before writing a replacement image.
 
 ## Build from source
+
+### Build the Windows EXE
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -171,14 +178,38 @@ python -m pip install -r requirements.txt
 
 The script installs `pyfatfs` into `build\deps`, runs PyInstaller and writes the
 new executable plus its `.sha256` into the bundle folder. The presets are
-embedded into the executable via `--add-data`. To rebuild the base image itself,
-see `cachyos/build-image.sh` in the OS project (not part of this repository).
+embedded into the executable via `--add-data`. Put an assembled Base in the
+bundle folder before running the script.
 
 Offline unit checks:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+### Build the Base image
+
+The [Arctic OS sources and build script](os/) include the boot menu, a clean
+profile, and the scripts that install the system into a disk image. Build from
+CachyOS x86-64 with root access and internet. Use a Linux filesystem that
+supports sparse files, with enough space for the installed system, package
+cache and compressed copy. From the repository root:
+
+```bash
+sudo pacman -S --needed arch-install-scripts curl jq util-linux dosfstools e2fsprogs zstd
+sudo bash os/cachyos/build-image.sh "$PWD/Arctic-Builder-Base.img"
+sha256sum -c Arctic-Builder-Base.img.sha256
+zstd -T2 -6 Arctic-Builder-Base.img -o Arctic-Builder-Base.img.zst
+zstd -t Arctic-Builder-Base.img.zst
+sha256sum Arctic-Builder-Base.img.zst > Arctic-Builder-Base.img.zst.sha256
+sha256sum -c Arctic-Builder-Base.img.zst.sha256
+```
+
+Use a new output path. Copy the compressed Base and its SHA-256 sidecar beside
+the Windows builder. The package repositories roll forward, so a source
+build has its own checksum. The Rust launcher is fetched from the
+[pinned upstream release](https://github.com/brksfrb/arctic-launcher/releases/tag/v0.6.6)
+and verified during the build.
 
 ## Repository layout
 

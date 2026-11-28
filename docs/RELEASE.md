@@ -26,20 +26,17 @@ Edition* should appear) and that `Arctic-Builder-Base.img.zst` is detected in th
 | --- | --- | --- |
 | `Arctic-Image-Builder-Combined.exe` | ~33 MB | Yes |
 | `Arctic-Image-Builder-Combined.exe.sha256` | 99 B | Yes |
-| `Arctic-Builder-Base.img.zst` | ~2.59 GiB | **No — over the 2 GiB asset limit** |
-| `Arctic-Builder-Base.img.zst.sha256` | 93 B | Yes |
+| `Arctic-Builder-Base.img.zst.part01` to `.part06` | 2,784,725,212 bytes total in v2.0-arch | Yes |
+| `Arctic-Builder-Base.img.zst.sha256` | text | Yes, checksum of the assembled image |
 | `Arctic-Minecraft-USB.img.zst` | ~2.59 GiB | No — generated on the user's machine |
 | `presets/*.zip` | ~17 MB total | Optional (already embedded in the `.exe`) |
 
-GitHub allows at most one file **under 2 GiB** per release asset. The base image
-is larger, so publish it on an external host and put the direct link in the
-release notes. Alternative: split it into parts below 2 GiB and document the
-rejoin command, for example with 7-Zip:
+Keep each asset under GitHub's 2 GiB limit. When a Base must be split, use raw
+parts and document the exact concatenation order. For the v2.0-arch layout:
 
-```powershell
-7z a -v1900m base-split.7z Arctic-Builder-Base.img.zst
-# on the user's machine:
-7z x base-split.7z.001
+```bash
+split -b 470000000 --numeric-suffixes=1 --suffix-length=2 Arctic-Builder-Base.img.zst Arctic-Builder-Base.img.zst.part
+sha256sum Arctic-Builder-Base.img.zst > Arctic-Builder-Base.img.zst.sha256
 ```
 
 Never commit `*.img.zst`, `*.img.xz` or `*.exe` into Git — `.gitignore` handles it.
@@ -53,16 +50,20 @@ gh release create v2.0-arch `
   --title "Arctic Image Builder v2.0 — Arch Edition" `
   --notes-file RELEASE-NOTES.md `
   Arctic-Image-Builder-Combined.exe Arctic-Image-Builder-Combined.exe.sha256 `
-  Arctic-Builder-Base.img.zst.sha256
+  Arctic-Builder-Base.img.zst.sha256 (Get-ChildItem Arctic-Builder-Base.img.zst.part*).Name
 ```
 
-`RELEASE-NOTES.md` must contain: the external base-image link and its checksum,
+`RELEASE-NOTES.md` must list the Base assets, assembly command, and checksums,
 the "Secure Boot off / UEFI / 32 GB drive / Rufus erases data" warnings, the
 offline nickname `_Inchek_`, and a placeholder line `Video guide: coming soon`
 to be replaced with the recorded walkthrough.
 
 ## 4. After publishing
 
-- Open the release page and confirm the download links and checksums.
+- Download the public assets into an empty folder. Assemble the Base and verify
+  it and the EXE against the published checksums.
+- Build an image with the clean preset. Boot it in UEFI and confirm that the
+  graphical menu starts on a clean guest with English and the Arch theme.
+- Verify the GitHub action both with and without a default browser installed.
 - Add the video URL to the README `## Video guide` section.
 - Update the screenshots/preview if the UI changed.

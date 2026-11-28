@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+instance=$1
+data=$2
+directory=$data/profiles/default/instances/$instance
+version=$(jq -er '.version' "$directory/instance.json")
+RUSTCRAFT_JAVA=$(arctic java "$version")
+test -x "$RUSTCRAFT_JAVA"
+export RUSTCRAFT_JAVA
+export RUSTCRAFT_MC_DIR="$data/shared"
+export RUSTCRAFT_GAME_DIR="$directory/minecraft"
+export RUSTCRAFT_CACHE="${XDG_CACHE_HOME:-"$HOME/.cache"}/rustcraft/$instance"
+export RUSTCRAFT_BACKEND=vulkan
+mkdir -p -- "$RUSTCRAFT_CACHE"
+exec arctic launch --instance "$instance" --wait --java "/usr/local/share/arctic-profiles/$instance/rustcraft"

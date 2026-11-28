@@ -11,21 +11,56 @@ Repository and full documentation: https://github.com/vb3227/arctic-image-builde
   lists, offline profile injection.
 - `Arctic-Image-Builder-Combined.exe.sha256` — SHA-256 of the builder:
   `d0b104b2d0da643084814dbeee7bb0c6e165d2f8452c63811b4c49f006a3467d`
-- `Arctic-Builder-Base.img.zst.sha256` — SHA-256 of the OS template:
-  `e20ef6d921e8fac6045e7ed71fd0c7bd2b38537089623acc577c958e74de5b7c`
+- `Arctic-Builder-Base.img.zst.sha256` — SHA-256 of the complete OS template.
 
-**The base image is distributed separately:** `Arctic-Builder-Base.img.zst` is
-2 784 725 212 bytes (~2.59 GiB, a complete 16 GiB disk image), and GitHub allows
-under 2 GiB per release asset. It is attached as six parts (~470 MB each):
-`Arctic-Builder-Base.img.zst.part01` … `Arctic-Builder-Base.img.zst.part06`. Rejoin them in Windows
-PowerShell with `cmd /c copy /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02+Arctic-Builder-Base.img.zst.part03+Arctic-Builder-Base.img.zst.part04+Arctic-Builder-Base.img.zst.part05+Arctic-Builder-Base.img.zst.part06 Arctic-Builder-Base.img.zst`,
-then compare `Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst` with
-the hash above. Older 534 MB and 2-part sets were incomplete and are replaced.
-The builder now rejects an incomplete template against its `.sha256` sidecar
-instead of failing with "Disk image ends before the end of the GPT".
-The OS menu inside this base uses the Arch Linux blue design; the old
-"Your game. Your world." slogan is replaced by a clickable GitHub link with a
-request to star the repository.
+## Builder and OS menu fix (2026-11-28)
+
+The builder now checks the base image against its `.sha256` sidecar before
+starting, so an incomplete download is reported immediately instead of failing
+later with "Disk image ends before the end of the GPT". Multi-frame zstd
+templates are read completely, and the free-space check now accounts for the
+template plus the compressed result (about 6 GB).
+
+The OS menu inside the base image was restyled in **Arch Linux blue** (`#1793d1`
+on near-black graphite). The old "Your game. Your world." / "Твоя игра. Твой
+мир." headline was removed; the menu now shows
+`github.com/vb3227/arctic-image-builder` with a request to star the repository,
+and the headline is clickable. The Arch theme and English are the defaults.
+
+## Known issue in the split Base
+
+The uploaded six-part Base passes its checksum, but Windows line endings in arctic-menu-ui can stop its graphical menu from starting. A corrected Base can be built from the [Arctic OS sources](https://github.com/vb3227/arctic-image-builder/tree/main/os) by following [Build the Base image](https://github.com/vb3227/arctic-image-builder#build-the-base-image).
+
+## Base image — corrected 2026-11-28
+
+The parts previously attached here were an incomplete copy of the base image
+(1 069 190 144 bytes instead of 2 784 725 212). They have been replaced with the
+complete, restyled file. If you downloaded the old 2-part set, download all six parts
+again.
+
+SHA-256: `e20ef6d921e8fac6045e7ed71fd0c7bd2b38537089623acc577c958e74de5b7c`
+Size: 2 784 725 212 bytes. It decompresses to a complete 16 GiB disk image; the
+injected `ARCTIC.ZIP` carries `minecraft/options.txt`, and the `ARCTIC-PACK-1`
+marker and EFI layout are present. See the known menu issue above.
+
+The image is split into six parts:
+
+- `Arctic-Builder-Base.img.zst.part01` — 470 000 000 bytes
+- `Arctic-Builder-Base.img.zst.part02` — 470 000 000 bytes
+- `Arctic-Builder-Base.img.zst.part03` — 470 000 000 bytes
+- `Arctic-Builder-Base.img.zst.part04` — 470 000 000 bytes
+- `Arctic-Builder-Base.img.zst.part05` — 470 000 000 bytes
+- `Arctic-Builder-Base.img.zst.part06` — 434 725 212 bytes
+
+Rejoin them in Windows PowerShell (put all six parts in the same folder):
+
+```powershell
+cmd /c copy /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02+Arctic-Builder-Base.img.zst.part03+Arctic-Builder-Base.img.zst.part04+Arctic-Builder-Base.img.zst.part05+Arctic-Builder-Base.img.zst.part06 Arctic-Builder-Base.img.zst
+Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst
+```
+
+The printed hash must match the value above. Keep the resulting file next to
+`Arctic-Image-Builder-Combined.exe`.
 
 ## Components
 
@@ -42,16 +77,19 @@ the Python image builder, not the launcher source.
 - Internet on first boot — Arctic downloads Minecraft files and Java.
 - Put `Arctic-Image-Builder-Combined.exe` and `Arctic-Builder-Base.img.zst`
   in the same folder.
-- About 6 GB of free disk space for the build (base image plus compressed result).
+- About **6 GB of free disk space** for the build (base image plus the
+  compressed result).
 
 ## Getting started
 
-1. Run the builder. It detects the base image next to itself automatically.
-2. Choose a preset (clean or optimized) or your own Minecraft pack/folder.
-3. Pick the Minecraft version and loader/loader version from the official lists.
-4. Press **Build image**. Wait for "Image ready".
-5. Flash the generated `Arctic-Minecraft-USB.img.zst` with Rufus (below).
-6. Boot in UEFI, choose language/theme/Wi-Fi in the Arctic menu, then
+1. Download the builder, rejoin all six base-image parts as shown above, and
+   verify the checksum.
+2. Run the builder. It detects the base image next to itself automatically.
+3. Choose a preset (clean or optimized) or your own Minecraft pack/folder.
+4. Pick the Minecraft version and loader/loader version from the official lists.
+5. Press **Build image**. Wait for "Image ready".
+6. Flash the generated `Arctic-Minecraft-USB.img.zst` with Rufus (below).
+7. Boot in UEFI, choose language/theme/Wi-Fi in the Arctic menu, then
    **Launch Minecraft**. The offline nickname is `_Inchek_` — no Microsoft
    account is needed.
 

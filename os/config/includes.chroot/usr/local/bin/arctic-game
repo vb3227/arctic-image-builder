@@ -1,0 +1,50 @@
+#!/bin/sh
+set -eu
+
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}/ArcticLauncher
+instance=${ARCTIC_INSTANCE:-fps-vulkan-test}
+game_dir=$data/profiles/default/instances/$instance/minecraft
+exec >"$data/arctic-session.log" 2>&1
+xset s off -dpms
+mkdir -p -- "$game_dir"
+python - "$game_dir/options.txt" "${ARCTIC_FPS_UNLIMITED:-1}" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+unlimited = sys.argv[2] == "1"
+lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+settings = {"enableVsync": "false" if unlimited else "true", "maxFps": "260"}
+seen = set()
+result = []
+for line in lines:
+    key = line.split(":", 1)[0]
+    if key in settings:
+        if key not in seen:
+            result.append(f"{key}:{settings[key]}")
+            seen.add(key)
+    else:
+        result.append(line)
+for key, value in settings.items():
+    if key not in seen:
+        result.append(f"{key}:{value}")
+path.write_text("\n".join(result) + "\n", encoding="utf-8")
+PY
+if [ "${ARCTIC_FPS_UNLIMITED:-1}" = 1 ]; then
+    export vblank_mode=0
+    export MESA_VK_WSI_PRESENT_MODE=immediate
+else
+    unset vblank_mode MESA_VK_WSI_PRESENT_MODE
+fi
+if [ "${ARCTIC_PERFORMANCE_OVERLAY:-1}" = 1 ]; then
+    export MANGOHUD=1
+    export MANGOHUD_CONFIG='fps,frametime,cpu_stats,gpu_stats,position=top-left,font_size=20'
+fi
+if [ -n "${ARCTIC_OFFLINE_NAME:-}" ]; then
+    exec arctic launch --instance "$instance" --offline "$ARCTIC_OFFLINE_NAME" --wait
+fi
+# The CLI waits for Minecraft so xinit can close the X server when the game exits.
+if [ -x "/usr/local/share/arctic-profiles/$instance/rustcraft" ]; then
+    exec /usr/local/libexec/arctic-rustcraft "$instance" "$data"
+fi
+exec arctic launch --instance "$instance" --wait

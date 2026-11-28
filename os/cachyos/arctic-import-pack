@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+umask 077
+
+archive=$1
+instances=$2
+sum=$(sha256sum < "$archive")
+id=arctic-pack-$(printf '%s' "${sum%% *}" | cut -c1-16)
+instance=$instances/$id
+
+mkdir -p -- "$instances"
+exec 9>"$instances/.pack-import.lock"
+flock 9
+if [ ! -d "$instance" ]; then
+    staging=$(mktemp -d "$instances/.pack.XXXXXX")
+    trap 'rm -rf -- "$staging"' EXIT
+    bsdtar --no-same-owner --no-same-permissions -xf "$archive" -C "$staging"
+    [ -f "$staging/instance.json" ] && [ -d "$staging/minecraft" ]
+    [ -z "$(find "$staging" ! -type d ! -type f -print -quit)" ]
+    jq -e --arg id "$id" '
+        select((.version | type == "string" and test("^[A-Za-z0-9._+-]+$")) and
+            (.loader | type == "object") and
+            (.loader.type | IN("vanilla", "fabric", "forge", "neoforge")) and
+            ((.loader.version? == null) or
+             (.loader.version | type == "string" and test("^[A-Za-z0-9._+-]+$"))))
+        | {id: $id, name: (.name // "Minecraft"), version, loader,
+           max_memory_mb: 4096, own_settings: true}
+    ' "$staging/instance.json" > "$staging/.instance.json"
+    mv -- "$staging/.instance.json" "$staging/instance.json"
+    mv -T -- "$staging" "$instance"
+    trap - EXIT
+fi
+printf '%s\n' "$id"

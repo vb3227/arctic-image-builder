@@ -1,0 +1,11 @@
+{
+  "id": "arctic-vanilla-26-3",
+  "name": "Minecraft 26.3 Fabric — Clean",
+  "version": "26.3",
+  "loader": {
+    "type": "fabric",
+    "version": "0.20.1"
+  },
+  "max_memory_mb": 4096,
+  "own_settings": true
+}

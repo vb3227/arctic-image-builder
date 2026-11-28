@@ -1,0 +1,863 @@
+#!/usr/bin/python
+"""Arctic offline-first launcher with theme, language, FPS, and Modrinth controls."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import queue
+import re
+import subprocess
+import threading
+import tkinter as tk
+from tkinter import messagebox, ttk
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+import zipfile
+
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "arctic"
+SETTINGS_FILE = CONFIG / "settings.json"
+NICK_FILE = CONFIG / "offline-name"
+NICK_RE = re.compile(r"^[A-Za-z0-9_]{3,16}$")
+CATALOG = (
+    ("dynamic-crosshair", "Dynamic Crosshair", "Динамический прицел"),
+    ("crosshair", "PolyCrosshair", "Редактор собственного прицела"),
+    ("custom-crosshair-v2", "Custom Crosshair v2", "Формы и цвета прицела"),
+    ("zoomify", "Zoomify", "Настраиваемое приближение"),
+    ("betterf3", "BetterF3", "Настраиваемая панель отладки"),
+    ("status-effect-bars", "Status Effect Bars", "Индикаторы эффектов"),
+    ("armor-hud-by-mcjunky33", "Armor HUD", "Прочность брони"),
+    ("modern-keystrokes", "Modern Keystrokes", "Клавиши, CPS, FPS и ping"),
+    ("hud-keys", "Hud Keys", "Назначенные кнопки хотбара"),
+    ("better-item-overlay", "Better Item Overlay", "Прочность, стрелы и эффекты на предметах"),
+    ("jeremyseqs-damage-indicator", "Damage Indicator", "Индикатор полученного урона"),
+    ("appleskin", "AppleSkin", "Индикаторы сытости и насыщения"),
+    ("fullbright-+", "Full Bright +", "Регулировка яркости и тумана"),
+    ("motionblur-plus", "Motion Blur Plus", "Настраиваемое размытие движения"),
+    ("custom-hand-model", "Custom Hand Model", "Вид от первого лица и положение предметов"),
+    ("visuality", "Visuality", "Косметические частицы"),
+    ("item-particles", "Item Particles", "Эффекты у предметов"),
+    ("hit_particles", "HitParticles", "Частицы при попадании"),
+    ("jump-circle", "Jump Circle", "Косметический эффект прыжка"),
+    ("crosshair-info-hud", "Crosshair Info HUD", "Здоровье, броня и голод у прицела"),
+    ("7nbYxvV6", "Shulker Tooltip", "Предпросмотр шалкеров"),
+    ("DFLUJJRp", "Improved Tooltips", "Предпросмотр шалкеров, карт и еды"),
+    ("hitcolorx", "HitColor X", "Настройка цвета вспышки урона"),
+    ("sodium", "Sodium", "Быстрый рендеринг"),
+    ("lithium", "Lithium", "Оптимизация логики игры"),
+    ("ferrite-core", "FerriteCore", "Снижение расхода памяти"),
+    ("immediatelyfast", "ImmediatelyFast", "Ускорение UI и рендера"),
+    ("entityculling", "EntityCulling", "Пропуск скрытых объектов"),
+    ("moreculling", "More Culling", "Дополнительное отсечение граней"),
+    ("fabric-api", "Fabric API", "Библиотека для Fabric-модов"),
+    ("modmenu", "Mod Menu", "Список и настройки модов"),
+    ("iris", "Iris Shaders", "Поддержка шейдеров"),
+    ("krypton", "Krypton", "Сетевая оптимизация"),
+)
+EN_DESCRIPTIONS = {
+    "dynamic-crosshair": "Dynamic crosshair", "crosshair": "Custom crosshair editor",
+    "custom-crosshair-v2": "Crosshair styles and colors", "zoomify": "Configurable zoom",
+    "betterf3": "Customizable debug HUD", "status-effect-bars": "Potion effect indicators",
+    "armor-hud-by-mcjunky33": "Armor durability HUD", "modern-keystrokes": "Keys, CPS, FPS and ping",
+    "hud-keys": "Assigned hotbar key labels", "better-item-overlay": "Durability, arrows and effects on items",
+    "jeremyseqs-damage-indicator": "Damage feedback indicator", "appleskin": "Food and saturation HUD",
+    "fullbright-+": "Brightness and fog controls", "motionblur-plus": "Configurable motion blur",
+    "custom-hand-model": "First-person hand and item positioning", "visuality": "Cosmetic particles",
+    "item-particles": "Visual effects on items", "hit_particles": "Hit particles",
+    "jump-circle": "Cosmetic jump effect", "crosshair-info-hud": "Health, armor and hunger near crosshair",
+    "7nbYxvV6": "Shulker box preview", "DFLUJJRp": "Shulker, map and food previews",
+    "hitcolorx": "Customize the damage flash color", "sodium": "Fast rendering",
+    "lithium": "Game logic optimization", "ferrite-core": "Lower memory use",
+    "immediatelyfast": "Faster UI and rendering", "entityculling": "Skip hidden objects",
+    "moreculling": "Additional face culling", "fabric-api": "Fabric mod library",
+    "modmenu": "Mod list and settings", "iris": "Shader support", "krypton": "Network optimization",
+}
+THEMES = {
+    "red": {"bg": "#101216", "panel": "#171a20", "alt": "#222831", "accent": "#1793d1",
+            "hot": "#41a8e0", "text": "#e7ebef", "muted": "#9aa4ad", "line": "#303740"},
+    "ice": {"bg": "#0b0e12", "panel": "#141922", "alt": "#202832", "accent": "#41a8e0",
+            "hot": "#7cc4ee", "text": "#e7ebef", "muted": "#9aa4ad", "line": "#34404f"},
+}
+TEXTS = {
+    "ru": {
+        "title": "Arctic Image Builder — Arch Edition", "brand": "ARCTIC IMAGE BUILDER",
+        "headline": "GitHub: Arctic Image Builder\n★ Поставь звезду репозиторию",
+        "subtitle": "Игровая система на CachyOS", "version": "ВЕРСИЯ ИГРЫ", "nick": "ОФЛАЙН-НИК",
+        "launch": "▶    Запустить Minecraft", "change_nick": "Изменить ник", "wifi": "Подключить Wi-Fi",
+        "mods": "Магазин модов", "settings": "Язык и тема", "power": "Выключить компьютер",
+        "ready": "Готово к запуску", "keys": "↑ ↓ выбрать пункт     Enter запустить",
+        "settings_title": "Настройки Arctic", "language": "Язык", "theme": "Тема лаунчера",
+        "fps": "Снять ограничение кадров и VSync", "overlay": "Показывать FPS и загрузку CPU/GPU",
+        "red_theme": "Arch (синий)",
+        "ice_theme": "Arch (тёмный)", "save": "Сохранить", "saved": "Настройки сохранены",
+        "language_ru": "РУССКИЙ", "language_en": "АНГЛИЙСКИЙ", "theme_red_short": "ARCH",
+        "theme_ice_short": "SLATE", "wifi_no_device": "Wi-Fi адаптер не найден или выключен.",
+        "fps_note": "Для Vulkan: VSync выключен, режим вывода Immediate (возможен разрыв кадра).",
+        "nick_title": "Офлайн-ник", "nick_prompt": "Новый ник", "nick_hint": "3–16 символов: латинские буквы, цифры, _",
+        "nick_error_title": "Неверный ник", "nick_error": "Используй 3–16 латинских букв, цифр или _.",
+        "nick_saved": "Ник сохранён на SSD", "save_error": "Не удалось сохранить",
+        "wifi_title": "Подключение к Wi-Fi", "ssid_label": "Доступные сети", "password": "Пароль",
+        "wifi_hint": "Выбери сеть из списка. Защищённой сети может потребоваться пароль.", "connect": "Подключиться",
+        "wifi_missing": "Нужна сеть", "wifi_missing_text": "Выбери сеть из списка.",
+        "wifi_refresh": "Обновить список", "wifi_scanning": "Поиск сетей…", "wifi_none": "Сети не найдены",
+        "wifi_found": "Найдено сетей: {count}",
+        "wifi_ok": "Wi-Fi подключён", "wifi_fail": "Не удалось подключиться к Wi-Fi",
+        "wifi_error": "Ошибка Wi-Fi", "wifi_default": "Проверь сеть и пароль.",
+        "starting": "Запускаю Minecraft…", "game_error": "Игра завершилась с ошибкой. Журнал: ~/.local/share/ArcticLauncher",
+        "game_closed": "Игра закрыта", "launch_error": "Не удалось запустить Minecraft",
+        "shutdown_title": "Выключение", "shutdown_prompt": "Выключить компьютер?",
+        "store_title": "Каталог модов Modrinth", "store_intro": "Только моды для Fabric и Minecraft {version}. Ничего не ставится без твоего выбора.",
+        "visual_preset": "Выбрать визуальные HUD-функции",
+        "store_checking": "Проверяю совместимость…", "store_available": "Доступна версия {version}",
+        "store_missing": "Нет версии для {version}", "store_failed": "Не удалось проверить Modrinth",
+        "store_install": "Установить выбранные", "store_empty": "Сначала отметь один или несколько модов.",
+        "store_confirm": "Будут загружены выбранные моды и обязательные зависимости с Modrinth. Продолжить?",
+        "store_done": "Установка завершена: {count} файл(ов). Перезапусти Minecraft.",
+        "store_error": "Не удалось установить моды", "store_work": "Загружаю и проверяю файлы…",
+        "store_deps": "Обязательная зависимость {name} не поддерживает Minecraft {version}.",
+        "shutdown": "Отключение…", "status_import": "Сборка не импортирована: {error}",
+    },
+    "en": {
+        "title": "Arctic Image Builder — Arch Edition", "brand": "ARCTIC IMAGE BUILDER",
+        "headline": "GitHub: Arctic Image Builder\n★ Star the repository on GitHub",
+        "subtitle": "A gaming system powered by CachyOS", "version": "GAME VERSION", "nick": "OFFLINE NAME",
+        "launch": "▶    Launch Minecraft", "change_nick": "Change offline name", "wifi": "Connect to Wi-Fi",
+        "mods": "Mod store", "settings": "Language & theme", "power": "Shut down",
+        "ready": "Ready to play", "keys": "↑ ↓ choose     Enter select",
+        "settings_title": "Arctic settings", "language": "Language", "theme": "Launcher theme",
+        "fps": "Unlock frame rate and disable VSync", "overlay": "Show FPS and CPU/GPU load",
+        "red_theme": "Arch blue",
+        "ice_theme": "Arch slate", "save": "Save", "saved": "Settings saved",
+        "language_ru": "РУССКИЙ", "language_en": "ENGLISH", "theme_red_short": "ARCH",
+        "theme_ice_short": "SLATE", "wifi_no_device": "No Wi-Fi adapter found or it is disabled.",
+        "fps_note": "For Vulkan: VSync off, Immediate presentation (tearing may occur).",
+        "nick_title": "Offline name", "nick_prompt": "New name", "nick_hint": "3–16 characters: Latin letters, digits, _",
+        "nick_error_title": "Invalid name", "nick_error": "Use 3–16 Latin letters, digits, or _.",
+        "nick_saved": "Name saved to SSD", "save_error": "Could not save",
+        "wifi_title": "Connect to Wi-Fi", "ssid_label": "Available networks", "password": "Password",
+        "wifi_hint": "Choose a network from the list. A password may be needed for secured networks.", "connect": "Connect",
+        "wifi_missing": "Network required", "wifi_missing_text": "Choose a network from the list.",
+        "wifi_refresh": "Refresh list", "wifi_scanning": "Scanning for networks…", "wifi_none": "No networks found",
+        "wifi_found": "Networks found: {count}",
+        "wifi_ok": "Wi-Fi connected", "wifi_fail": "Could not connect to Wi-Fi",
+        "wifi_error": "Wi-Fi error", "wifi_default": "Check the network and password.",
+        "starting": "Starting Minecraft…", "game_error": "Minecraft exited with an error. Log: ~/.local/share/ArcticLauncher",
+        "game_closed": "Game closed", "launch_error": "Could not launch Minecraft",
+        "shutdown_title": "Shut down", "shutdown_prompt": "Shut down the computer?",
+        "store_title": "Modrinth mod catalog", "store_intro": "Fabric mods for Minecraft {version}. Nothing installs until you choose it.",
+        "visual_preset": "Select visual HUD features",
+        "store_checking": "Checking compatibility…", "store_available": "Version {version} is available",
+        "store_missing": "No version for {version}", "store_failed": "Could not check Modrinth",
+        "store_install": "Install selected", "store_empty": "Select one or more mods first.",
+        "store_confirm": "Selected mods and required dependencies will be downloaded from Modrinth. Continue?",
+        "store_done": "Installed {count} file(s). Restart Minecraft.",
+        "store_error": "Could not install mods", "store_work": "Downloading and verifying files…",
+        "store_deps": "Required dependency {name} does not support Minecraft {version}.",
+        "shutdown": "Shutting down…", "status_import": "Pack was not imported: {error}",
+    },
+}
+
+
+def api_json(url):
+    request = Request(url, headers={"User-Agent": "ArcticLauncher/1.0 (https://github.com/)"})
+    with urlopen(request, timeout=12) as response:
+        if response.status != 200:
+            raise RuntimeError(f"HTTP {response.status}")
+        return json.load(response)
+
+
+def modrinth_versions(project, game_version):
+    params = urlencode({"loaders": json.dumps(["fabric"]), "game_versions": json.dumps([game_version]),
+                        "include_changelog": "false"})
+    versions = api_json(f"https://api.modrinth.com/v2/project/{quote(project, safe='')}/version?{params}")
+    versions = [item for item in versions if item.get("status") in (None, "listed") and
+                game_version in item.get("game_versions", []) and "fabric" in item.get("loaders", []) and
+                item.get("environment") not in ("server_only", "dedicated_server_only")]
+    return versions
+
+
+def dependency_plan(projects, game_version):
+    plan = {}
+    visiting = set()
+
+    def add_project(project):
+        if project in plan:
+            return
+        if project in visiting or len(plan) + len(visiting) >= 24:
+            raise RuntimeError("Dependency graph is too large or cyclic")
+        visiting.add(project)
+        versions = modrinth_versions(project, game_version)
+        if not versions:
+            raise RuntimeError(f"No Fabric version for {project} on Minecraft {game_version}")
+        version = versions[0]
+        for dependency in version.get("dependencies", []):
+            if dependency.get("dependency_type") == "required":
+                required = dependency.get("project_id")
+                if not required:
+                    raise RuntimeError(f"Unresolved required dependency for {project}")
+                add_project(required)
+        visiting.remove(project)
+        plan[project] = version
+
+    for project in projects:
+        add_project(project)
+    return plan
+
+
+def download_plan(plan, mods_dir):
+    mods_dir.mkdir(parents=True, exist_ok=True)
+    installed = 0
+    for version in plan.values():
+        files = version.get("files", [])
+        file_info = next((item for item in files if item.get("primary")), files[0] if files else None)
+        if not file_info:
+            raise RuntimeError("Modrinth version has no downloadable file")
+        filename = Path(file_info["filename"]).name
+        if not filename.lower().endswith(".jar") or filename in ("", ".", ".."):
+            raise RuntimeError("Unexpected mod file name")
+        url = file_info.get("url", "")
+        if not url.startswith("https://cdn.modrinth.com/"):
+            raise RuntimeError("Refusing a download outside cdn.modrinth.com")
+        size = int(file_info.get("size", 0))
+        if size < 1 or size > 100 * 1024 * 1024:
+            raise RuntimeError("Mod file size is outside the allowed range")
+        dest = mods_dir / filename
+        if dest.exists():
+            existing = hashlib.sha512(dest.read_bytes()).hexdigest()
+            if existing == file_info.get("hashes", {}).get("sha512"):
+                continue
+            raise RuntimeError(f"A different file already uses {filename}")
+        request = Request(url, headers={"User-Agent": "ArcticLauncher/1.0 (https://github.com/)"})
+        with urlopen(request, timeout=30) as response:
+            data = response.read(size + 1)
+        if len(data) != size or hashlib.sha512(data).hexdigest() != file_info.get("hashes", {}).get("sha512"):
+            raise RuntimeError(f"File integrity check failed: {filename}")
+        temp = dest.with_suffix(dest.suffix + ".part")
+        temp.write_bytes(data)
+        temp.replace(dest)
+        installed += 1
+    return installed
+
+
+class ArcticMenu:
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.title("Arctic Image Builder — Arch Edition")
+        self.root.attributes("-fullscreen", True)
+        self.root.bind("<Escape>", lambda _event: self.root.attributes("-fullscreen", False))
+        self.settings = self._read_settings()
+        self.lang = self.settings["language"]
+        self.theme_name = self.settings["theme"]
+        self.theme = THEMES[self.theme_name]
+        self.buttons = []
+        self.nick = os.environ.get("ARCTIC_OFFLINE_NAME", "Player")
+        self.version = "Minecraft " + os.environ.get("ARCTIC_VERSION", "")
+        self.version = self.version.strip()
+        self.instance = os.environ.get("ARCTIC_INSTANCE", "")
+        self.status = tk.StringVar(value=os.environ.get("ARCTIC_NOTICE") or self.tr("ready"))
+        self._build()
+
+    def _read_settings(self):
+        defaults = {"language": "en", "theme": "red", "theme_selected": False,
+                    "fps_unlimited": True, "performance_overlay": True}
+        try:
+            value = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            if value.get("language") in TEXTS:
+                defaults["language"] = value["language"]
+            # Migrate older installs to the promised red/black look once.
+            if value.get("theme") == "red" or value.get("theme_selected"):
+                if value.get("theme") in THEMES:
+                    defaults["theme"] = value["theme"]
+                defaults["theme_selected"] = bool(value.get("theme_selected"))
+            defaults["fps_unlimited"] = bool(value.get("fps_unlimited", True))
+            defaults["performance_overlay"] = bool(value.get("performance_overlay", True))
+        except (OSError, ValueError, TypeError):
+            pass
+        return defaults
+
+    def open_github(self, _event):
+        url = "https://github.com/vb3227/arctic-image-builder"
+        self.root.clipboard_clear()
+        self.root.clipboard_append(url)
+
+        def show_link():
+            message = ("Ссылка скопирована в буфер обмена." if self.lang == "ru"
+                       else "The link was copied to the clipboard.")
+            messagebox.showinfo("GitHub", f"{url}\n\n{message}", parent=self.root)
+
+        try:
+            opener = subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL)
+        except OSError:
+            show_link()
+            return
+
+        def check_opener():
+            status = opener.poll()
+            if status is None:
+                self.root.after(150, check_opener)
+            elif status != 0:
+                show_link()
+
+        self.root.after(150, check_opener)
+
+    def tr(self, key, **values):
+        return TEXTS[self.lang][key].format(**values)
+
+    def save_settings(self):
+        CONFIG.mkdir(parents=True, exist_ok=True)
+        temp = SETTINGS_FILE.with_suffix(".tmp")
+        temp.write_text(json.dumps(self.settings, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temp.replace(SETTINGS_FILE)
+
+    def _build(self):
+        t = self.theme
+        self.root.configure(bg=t["bg"])
+        outer = tk.Frame(self.root, bg=t["bg"])
+        outer.place(relx=.045, rely=.055, relwidth=.91, relheight=.89)
+        header = tk.Frame(outer, bg=t["bg"])
+        header.pack(fill="x", pady=(0, 12))
+        logo = tk.Canvas(header, width=60, height=52, bg=t["bg"], highlightthickness=0)
+        logo.pack(side="left", padx=(0, 12))
+        logo.create_rectangle(2, 2, 54, 50, fill=t["accent"], outline=t["accent"])
+        logo.create_text(28, 26, text="A", fill=t["bg"], font=("DejaVu Sans", 19, "bold"))
+        tk.Label(header, text=self.tr("brand"), bg=t["bg"], fg=t["accent"],
+                 font=("DejaVu Sans", 19, "bold")).pack(side="left", anchor="w")
+        controls = tk.Frame(header, bg=t["bg"])
+        controls.pack(side="right")
+        self._quick_control(controls, self.tr("language_ru"), lambda: self.set_language("ru"),
+                            selected=self.lang == "ru")
+        self._quick_control(controls, self.tr("language_en"), lambda: self.set_language("en"),
+                            selected=self.lang == "en")
+        self._quick_control(controls, self.tr("theme_red_short"), lambda: self.set_theme("red"),
+                            selected=self.theme_name == "red")
+        self._quick_control(controls, self.tr("theme_ice_short"), lambda: self.set_theme("ice"),
+                            selected=self.theme_name == "ice")
+        card = tk.Frame(outer, bg=t["panel"], padx=44, pady=38,
+                        highlightthickness=1, highlightbackground=t["line"])
+        card.pack(fill="both", expand=True)
+        self.card = card
+        card.columnconfigure(0, weight=1, uniform="panel")
+        card.columnconfigure(1, weight=1, uniform="panel")
+        card.rowconfigure(0, weight=1)
+        left = tk.Frame(card, bg=t["panel"])
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 36))
+        right = tk.Frame(card, bg=t["panel"])
+        right.grid(row=0, column=1, sticky="nsew")
+        headline = tk.Label(left, text=self.tr("headline"), bg=t["panel"], fg=t["accent"],
+                            font=("DejaVu Sans", 18, "bold"), wraplength=620, justify="left",
+                            cursor="hand2")
+        headline.pack(anchor="w", pady=(18, 0))
+        headline.bind("<Button-1>", self.open_github)
+        tk.Label(left, text=self.tr("subtitle"), bg=t["panel"], fg=t["muted"],
+                 font=("DejaVu Sans", 13)).pack(anchor="w", pady=(10, 32))
+        self._info("version", self.version, left)
+        self._info("nick", self.nick, left)
+        tk.Frame(left, bg=t["line"], height=1).pack(fill="x", pady=24)
+        tk.Label(left, textvariable=self.status, bg=t["panel"], fg=t["accent"],
+                 font=("DejaVu Sans", 12), anchor="w", wraplength=480, justify="left").pack(fill="x")
+        tk.Label(left, text=self.tr("keys"), bg=t["panel"], fg=t["muted"],
+                 font=("DejaVu Sans", 10)).pack(anchor="w", side="bottom", pady=(15, 3))
+        self._button(right, "launch", self.play, primary=True)
+        for key, action in (("change_nick", self.change_nick), ("wifi", self.wifi),
+                            ("mods", self.mod_store), ("settings", self.open_settings),
+                            ("power", self.poweroff)):
+            self._button(right, key, action)
+        self.buttons[0].focus_set()
+        self.root.bind_all("<Up>", lambda event: self.move_focus(-1, event))
+        self.root.bind_all("<Down>", lambda event: self.move_focus(1, event))
+
+    def _quick_control(self, parent, label, action, selected=False):
+        t = self.theme
+        tk.Button(parent, text=label, command=action,
+                  bg=t["accent"] if selected else t["alt"], fg=t["bg"] if selected else t["text"],
+                  activebackground=t["hot"], activeforeground=t["bg"], relief="flat",
+                  padx=10, pady=8, cursor="hand2", font=("DejaVu Sans", 9, "bold")).pack(side="left", padx=3)
+
+    def _rebuild_main(self):
+        for widget in list(self.root.winfo_children()):
+            widget.destroy()
+        self.buttons = []
+        self._build()
+
+    def set_language(self, code):
+        self.lang = code
+        self.settings["language"] = code
+        try:
+            self.save_settings()
+        except OSError as error:
+            messagebox.showerror(self.tr("save_error"), str(error), parent=self.root)
+            return
+        self.status.set(self.tr("ready"))
+        self._rebuild_main()
+
+    def set_theme(self, code):
+        self.theme_name = code
+        self.theme = THEMES[code]
+        self.settings["theme"] = code
+        self.settings["theme_selected"] = True
+        try:
+            self.save_settings()
+        except OSError as error:
+            messagebox.showerror(self.tr("save_error"), str(error), parent=self.root)
+            return
+        self.status.set(self.tr("ready"))
+        self._rebuild_main()
+
+    def _info(self, heading, value, parent=None):
+        t = self.theme
+        row = tk.Frame(parent or self.card, bg=t["panel"])
+        row.pack(fill="x", pady=8)
+        tk.Label(row, text=self.tr(heading).upper(), bg=t["panel"], fg=t["muted"],
+                 font=("DejaVu Sans", 10, "bold"), width=17, anchor="w").pack(side="left")
+        label = tk.Label(row, text=value, bg=t["panel"], fg=t["text"], font=("DejaVu Sans", 13))
+        label.pack(side="left")
+        if heading == "nick":
+            self.nick_label = label
+
+    def _button(self, parent, key, action, primary=False):
+        t = self.theme
+        button = tk.Button(parent, text=self.tr(key), command=action,
+                           bg=t["accent"] if primary else t["alt"], fg=t["bg"] if primary else t["text"],
+                           activebackground=t["hot"] if primary else t["line"],
+                           activeforeground=t["bg"] if primary else t["text"], relief="flat",
+                           anchor="w", padx=22, pady=16, cursor="hand2",
+                           font=("DejaVu Sans", 12, "bold" if primary else "normal"),
+                           takefocus=True, highlightthickness=1,
+                           highlightbackground=t["panel"], highlightcolor=t["accent"])
+        button.pack(fill="x", pady=7, expand=True)
+        self.buttons.append(button)
+
+    def move_focus(self, direction, event=None):
+        focused = self.root.focus_get()
+        if focused not in self.buttons:
+            return None
+        index = self.buttons.index(focused)
+        self.buttons[(index + direction) % len(self.buttons)].focus_set()
+        return "break"
+
+    def open_settings(self):
+        t = self.theme
+        dialog = tk.Toplevel(self.root, bg=t["panel"], padx=20, pady=18)
+        dialog.title(self.tr("settings_title"))
+        dialog.transient(self.root)
+        dialog.grab_set()
+        tk.Label(dialog, text=self.tr("language"), bg=t["panel"], fg=t["text"],
+                 font=("DejaVu Sans", 11, "bold")).pack(anchor="w")
+        language = tk.StringVar(value=self.lang)
+        lang_row = tk.Frame(dialog, bg=t["panel"])
+        lang_row.pack(anchor="w", pady=(5, 14))
+        for code, label in (("ru", "Русский"), ("en", "English")):
+            tk.Radiobutton(lang_row, text=label, value=code, variable=language,
+                           bg=t["panel"], fg=t["text"], selectcolor=t["alt"],
+                           activebackground=t["panel"], activeforeground=t["text"]).pack(side="left", padx=(0, 12))
+        tk.Label(dialog, text=self.tr("theme"), bg=t["panel"], fg=t["text"],
+                 font=("DejaVu Sans", 11, "bold")).pack(anchor="w")
+        theme = tk.StringVar(value=self.theme_name)
+        theme_row = tk.Frame(dialog, bg=t["panel"])
+        theme_row.pack(anchor="w", pady=(5, 14))
+        for code, key in (("red", "red_theme"), ("ice", "ice_theme")):
+            tk.Radiobutton(theme_row, text=self.tr(key), value=code, variable=theme,
+                           bg=t["panel"], fg=t["text"], selectcolor=t["alt"],
+                           activebackground=t["panel"], activeforeground=t["text"]).pack(side="left", padx=(0, 12))
+        unlimited = tk.BooleanVar(value=self.settings["fps_unlimited"])
+        tk.Checkbutton(dialog, text=self.tr("fps"), variable=unlimited, wraplength=390,
+                       bg=t["panel"], fg=t["text"], selectcolor=t["alt"],
+                       activebackground=t["panel"], activeforeground=t["text"]).pack(anchor="w")
+        overlay = tk.BooleanVar(value=self.settings["performance_overlay"])
+        tk.Checkbutton(dialog, text=self.tr("overlay"), variable=overlay, wraplength=390,
+                       bg=t["panel"], fg=t["text"], selectcolor=t["alt"],
+                       activebackground=t["panel"], activeforeground=t["text"]).pack(anchor="w", pady=(5, 0))
+        tk.Label(dialog, text=self.tr("fps_note"), bg=t["panel"], fg=t["muted"],
+                 wraplength=390, justify="left").pack(anchor="w", pady=(4, 12))
+
+        def save():
+            self.settings.update(language=language.get(), theme=theme.get(), fps_unlimited=unlimited.get(),
+                                  performance_overlay=overlay.get(), theme_selected=True)
+            try:
+                self.save_settings()
+            except OSError as error:
+                messagebox.showerror(self.tr("save_error"), str(error), parent=dialog)
+                return
+            self.lang = self.settings["language"]
+            self.theme_name = self.settings["theme"]
+            self.theme = THEMES[self.theme_name]
+            self.status.set(self.tr("saved"))
+            dialog.destroy()
+            for button in self.buttons:
+                button.destroy()
+            for widget in list(self.root.winfo_children()):
+                widget.destroy()
+            self.buttons = []
+            self._build()
+
+        tk.Button(dialog, text=self.tr("save"), command=save, bg=t["accent"], fg=t["bg"],
+                  relief="flat", padx=14, pady=8).pack(anchor="e")
+
+    def change_nick(self):
+        t = self.theme
+        dialog = tk.Toplevel(self.root, bg=t["panel"], padx=20, pady=18)
+        dialog.title(self.tr("nick_title"))
+        dialog.transient(self.root)
+        dialog.grab_set()
+        tk.Label(dialog, text=self.tr("nick_prompt"), bg=t["panel"], fg=t["text"],
+                 font=("DejaVu Sans", 14, "bold")).pack(anchor="w")
+        tk.Label(dialog, text=self.tr("nick_hint"), bg=t["panel"], fg=t["muted"]).pack(anchor="w", pady=(5, 12))
+        value = tk.StringVar(value=self.nick)
+        entry = tk.Entry(dialog, textvariable=value, bg=t["alt"], fg=t["text"],
+                         insertbackground=t["text"], relief="flat", font=("DejaVu Sans", 12), width=28)
+        entry.pack(fill="x", pady=(0, 14))
+        entry.focus_set()
+
+        def save():
+            nick = value.get().strip()
+            if not NICK_RE.fullmatch(nick):
+                messagebox.showerror(self.tr("nick_error_title"), self.tr("nick_error"), parent=dialog)
+                return
+            try:
+                CONFIG.mkdir(parents=True, exist_ok=True)
+                temp = NICK_FILE.with_suffix(".tmp")
+                temp.write_text(nick + "\n", encoding="utf-8")
+                temp.replace(NICK_FILE)
+            except OSError as error:
+                messagebox.showerror(self.tr("save_error"), str(error), parent=dialog)
+                return
+            self.nick = nick
+            self.status.set(self.tr("nick_saved"))
+            self.nick_label.configure(text=nick)
+            dialog.destroy()
+
+        tk.Button(dialog, text=self.tr("save"), command=save, bg=t["accent"], fg=t["bg"],
+                  relief="flat", padx=14, pady=8).pack(anchor="e")
+        entry.bind("<Return>", lambda _event: save())
+
+    def wifi(self):
+        t = self.theme
+        dialog = tk.Toplevel(self.root, bg=t["panel"], padx=20, pady=18)
+        dialog.title(self.tr("wifi_title"))
+        dialog.geometry("600x490")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        tk.Label(dialog, text=self.tr("wifi_title"), bg=t["panel"], fg=t["text"],
+                 font=("DejaVu Sans", 14, "bold")).pack(anchor="w")
+        tk.Label(dialog, text=self.tr("wifi_hint"), bg=t["panel"], fg=t["muted"]).pack(anchor="w", pady=(5, 12))
+        tk.Label(dialog, text=self.tr("ssid_label"), bg=t["panel"], fg=t["text"]).pack(anchor="w")
+        list_frame = tk.Frame(dialog, bg=t["panel"])
+        list_frame.pack(fill="both", expand=True, pady=(4, 8))
+        scrollbar = tk.Scrollbar(list_frame, orient="vertical")
+        network_list = tk.Listbox(list_frame, height=9, bg=t["alt"], fg=t["text"],
+                                  selectbackground=t["accent"], selectforeground=t["bg"],
+                                  relief="flat", highlightthickness=0, activestyle="none",
+                                  yscrollcommand=scrollbar.set, font=("DejaVu Sans", 11),
+                                  exportselection=False)
+        scrollbar.configure(command=network_list.yview)
+        network_list.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        network_records = []
+        scan_events = queue.Queue()
+        connect_events = queue.Queue()
+        scan_status = tk.StringVar(value=self.tr("wifi_scanning"))
+        tk.Label(dialog, textvariable=scan_status, bg=t["panel"], fg=t["muted"],
+                 anchor="w").pack(fill="x", pady=(0, 8))
+
+        def scan():
+            network_list.configure(state="disabled")
+            refresh.configure(state="disabled")
+            scan_status.set(self.tr("wifi_scanning"))
+            network_list.delete(0, "end")
+            network_records.clear()
+
+            def worker():
+                try:
+                    radio = subprocess.run(["nmcli", "radio", "wifi"],
+                                           capture_output=True, text=True, timeout=15)
+                    if radio.returncode:
+                        raise RuntimeError(radio.stderr.strip() or self.tr("wifi_no_device"))
+                    if radio.stdout.strip().lower() in ("disabled", "no", "off"):
+                        radio = subprocess.run(["nmcli", "radio", "wifi", "on"],
+                                               capture_output=True, text=True, timeout=15)
+                        if radio.returncode:
+                            raise RuntimeError(radio.stderr.strip() or self.tr("wifi_no_device"))
+                    result = subprocess.run(["nmcli", "--terse", "--escape", "yes", "--fields",
+                                             "IN-USE,SSID,SECURITY,SIGNAL", "device", "wifi", "list",
+                                             "--rescan", "yes"],
+                                            capture_output=True, text=True, timeout=30)
+                    if result.returncode:
+                        raise RuntimeError(result.stderr.strip() or self.tr("wifi_default"))
+                    found = {}
+                    for line in result.stdout.splitlines():
+                        fields, part, escaped = [], "", False
+                        for char in line:
+                            if escaped:
+                                part += char
+                                escaped = False
+                            elif char == "\\":
+                                escaped = True
+                            elif char == ":":
+                                fields.append(part)
+                                part = ""
+                            else:
+                                part += char
+                        if escaped:
+                            part += "\\"
+                        fields.append(part)
+                        if len(fields) < 4:
+                            continue
+                        in_use, name, security, signal = (value.strip() for value in fields[:4])
+                        if name:
+                            try:
+                                strength = int(signal or 0)
+                            except ValueError:
+                                strength = 0
+                            previous = found.get(name)
+                            if previous is None or strength > previous["signal"]:
+                                found[name] = {"security": security, "signal": strength, "in_use": in_use == "*"}
+                    scan_events.put(("scan", found))
+                except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
+                    scan_events.put(("scan_error", str(error)))
+
+            threading.Thread(target=worker, daemon=True).start()
+            dialog.after(120, poll_scan)
+
+        def poll_scan():
+            if not dialog.winfo_exists():
+                return
+            try:
+                kind, data = scan_events.get_nowait()
+            except queue.Empty:
+                dialog.after(120, poll_scan)
+                return
+            refresh.configure(state="normal")
+            network_list.configure(state="normal")
+            if kind == "scan":
+                network_records.extend(sorted(data.items(), key=lambda item: (not item[1]["in_use"], item[0].casefold())))
+                for name, details in network_records:
+                    lock = details["security"] or "Open"
+                    signal = details["signal"]
+                    active = "  •  " if details["in_use"] else ""
+                    network_list.insert("end", f"{active}{name}    {lock}    {signal}%")
+                scan_status.set(self.tr("wifi_found", count=len(network_records)) if network_records
+                                else self.tr("wifi_none"))
+                if network_records:
+                    network_list.selection_set(0)
+                    network_list.activate(0)
+                else:
+                    network_list.insert("end", self.tr("wifi_none"))
+                    network_list.configure(state="disabled")
+            else:
+                scan_status.set(data or self.tr("wifi_no_device"))
+
+        refresh = tk.Button(dialog, text=self.tr("wifi_refresh"), command=scan,
+                            bg=t["alt"], fg=t["text"], relief="flat", padx=12, pady=6)
+        refresh.pack(anchor="w", pady=(0, 12))
+        tk.Label(dialog, text=self.tr("password"), bg=t["panel"], fg=t["text"]).pack(anchor="w")
+        password = tk.Entry(dialog, bg=t["alt"], fg=t["text"], insertbackground=t["text"],
+                            relief="flat", show="•", width=34)
+        password.pack(fill="x", pady=(4, 14))
+        scan()
+
+        def connect():
+            selection = network_list.curselection()
+            if not selection or not network_records:
+                messagebox.showerror(self.tr("wifi_missing"), self.tr("wifi_missing_text"), parent=dialog)
+                return
+            self.status.set(self.tr("wifi_scanning"))
+            connect_button.configure(state="disabled")
+            network = network_records[selection[0]][0]
+            passphrase = password.get()
+
+            def worker():
+                command = ["nmcli", "device", "wifi", "connect", network]
+                if passphrase:
+                    command += ["password", passphrase]
+                try:
+                    result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+                    connect_events.put(("connected" if result.returncode == 0 else "connect_error",
+                                        result.stderr.strip() or result.stdout.strip()))
+                except (OSError, subprocess.TimeoutExpired) as error:
+                    connect_events.put(("connect_error", str(error)))
+
+            def poll_connect():
+                if not dialog.winfo_exists():
+                    return
+                try:
+                    kind, detail = connect_events.get_nowait()
+                except queue.Empty:
+                    if dialog.winfo_exists():
+                        dialog.after(150, poll_connect)
+                    return
+                if kind == "connected":
+                    self.status.set(self.tr("wifi_ok"))
+                    dialog.destroy()
+                else:
+                    connect_button.configure(state="normal")
+                    self.status.set(self.tr("wifi_fail"))
+                    messagebox.showerror(self.tr("wifi_error"), detail or self.tr("wifi_default"), parent=dialog)
+
+            threading.Thread(target=worker, daemon=True).start()
+            dialog.after(150, poll_connect)
+
+        connect_button = tk.Button(dialog, text=self.tr("connect"), command=connect, bg=t["accent"], fg=t["bg"],
+                                   relief="flat", padx=18, pady=10)
+        connect_button.pack(anchor="e")
+        password.bind("<Return>", lambda _event: connect())
+        network_list.bind("<Double-Button-1>", lambda _event: connect())
+
+    def mod_store(self):
+        if not self.instance:
+            messagebox.showerror(self.tr("store_title"), self.tr("store_failed"))
+            return
+        game_dir = Path.home() / ".local/share/ArcticLauncher/profiles/default/instances" / self.instance / "minecraft"
+        metadata_path = game_dir.parent / "instance.json"
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            game_version = str(metadata["version"])
+        except (OSError, ValueError, KeyError, TypeError):
+            messagebox.showerror(self.tr("store_title"), self.tr("store_failed"))
+            return
+        t = self.theme
+        dialog = tk.Toplevel(self.root, bg=t["panel"], padx=18, pady=16)
+        dialog.title(self.tr("store_title"))
+        dialog.geometry("760x680")
+        dialog.transient(self.root)
+        intro = tk.Label(dialog, text=self.tr("store_intro", version=game_version), bg=t["panel"], fg=t["muted"],
+                         wraplength=700, justify="left")
+        intro.pack(anchor="w", pady=(0, 12))
+        visual_slugs = {"dynamic-crosshair", "zoomify", "betterf3", "status-effect-bars",
+                        "armor-hud-by-mcjunky33", "modern-keystrokes", "appleskin",
+                        "visuality", "item-particles", "DFLUJJRp"}
+        items = {}
+        vars_by_slug = {}
+        list_area = tk.Frame(dialog, bg=t["panel"])
+        list_area.pack(fill="both", expand=True)
+        list_canvas = tk.Canvas(list_area, bg=t["panel"], highlightthickness=0)
+        list_scroll = tk.Scrollbar(list_area, orient="vertical", command=list_canvas.yview)
+        list_canvas.configure(yscrollcommand=list_scroll.set)
+        list_canvas.pack(side="left", fill="both", expand=True)
+        list_scroll.pack(side="right", fill="y")
+        list_content = tk.Frame(list_canvas, bg=t["panel"])
+        content_window = list_canvas.create_window((0, 0), window=list_content, anchor="nw")
+        list_content.bind("<Configure>", lambda _event: list_canvas.configure(scrollregion=list_canvas.bbox("all")))
+        list_canvas.bind("<Configure>", lambda event: list_canvas.itemconfigure(content_window, width=event.width))
+        list_canvas.bind("<Button-4>", lambda _event: list_canvas.yview_scroll(-3, "units"))
+        list_canvas.bind("<Button-5>", lambda _event: list_canvas.yview_scroll(3, "units"))
+        for slug, name, description in CATALOG:
+            row = tk.Frame(list_content, bg=t["alt"], padx=10, pady=6)
+            row.pack(fill="x", pady=3)
+            enabled = tk.BooleanVar(value=False)
+            vars_by_slug[slug] = enabled
+            description = EN_DESCRIPTIONS.get(slug, description) if self.lang == "en" else description
+            label = tk.Label(row, text=f"{name} — {description}", bg=t["alt"], fg=t["text"], anchor="w")
+            label.pack(side="left", fill="x", expand=True)
+            state = tk.Label(row, text=self.tr("store_checking"), bg=t["alt"], fg=t["muted"], width=27, anchor="e")
+            state.pack(side="right")
+            tk.Checkbutton(row, variable=enabled, bg=t["alt"], activebackground=t["alt"],
+                           selectcolor=t["panel"], takefocus=True).pack(side="right")
+            items[slug] = state
+        def select_visuals():
+            for slug, flag in vars_by_slug.items():
+                if slug in visual_slugs:
+                    flag.set(True)
+
+        tk.Button(dialog, text=self.tr("visual_preset"), command=select_visuals,
+                  bg=t["alt"], fg=t["text"], relief="flat", padx=12, pady=7).pack(anchor="w", pady=(8, 0))
+        status = tk.StringVar(value=self.tr("store_checking"))
+        tk.Label(dialog, textvariable=status, bg=t["panel"], fg=t["accent"], anchor="w").pack(fill="x", pady=(8, 4))
+        install_button = tk.Button(dialog, text=self.tr("store_install"), bg=t["accent"], fg=t["bg"], relief="flat")
+        install_button.pack(anchor="e", pady=(6, 0))
+        events = queue.Queue()
+
+        def check_worker():
+            for slug, name, _description in CATALOG:
+                try:
+                    versions = modrinth_versions(slug, game_version)
+                    events.put(("available", slug, versions[0]["version_number"] if versions else None))
+                except Exception:
+                    events.put(("check_error", slug, None))
+            events.put(("checks_done", None, None))
+
+        def poll():
+            while not events.empty():
+                kind, slug, value = events.get()
+                if kind == "available":
+                    if value:
+                        items[slug].configure(text=self.tr("store_available", version=value), fg=t["accent"])
+                    else:
+                        items[slug].configure(text=self.tr("store_missing", version=game_version), fg=t["muted"])
+                        vars_by_slug[slug].set(False)
+                elif kind == "check_error":
+                    items[slug].configure(text=self.tr("store_failed"), fg="#ff7182")
+                    vars_by_slug[slug].set(False)
+                elif kind == "checks_done":
+                    status.set("")
+                elif kind == "message":
+                    status.set(value)
+                elif kind == "installed":
+                    status.set(self.tr("store_done", count=value))
+                    install_button.configure(state="normal")
+                elif kind == "install_error":
+                    status.set(self.tr("store_error"))
+                    install_button.configure(state="normal")
+                    messagebox.showerror(self.tr("store_error"), value, parent=dialog)
+            if dialog.winfo_exists():
+                dialog.after(150, poll)
+
+        def install():
+            selected = [slug for slug, flag in vars_by_slug.items() if flag.get()]
+            if not selected:
+                messagebox.showinfo(self.tr("store_title"), self.tr("store_empty"), parent=dialog)
+                return
+            if not messagebox.askyesno(self.tr("store_title"), self.tr("store_confirm"), parent=dialog):
+                return
+            install_button.configure(state="disabled")
+            status.set(self.tr("store_work"))
+
+            def work():
+                try:
+                    plan = dependency_plan(selected, game_version)
+                    count = download_plan(plan, game_dir / "mods")
+                except Exception as error:
+                    events.put(("install_error", None, str(error)))
+                else:
+                    events.put(("installed", None, count))
+
+            threading.Thread(target=work, daemon=True).start()
+
+        install_button.configure(command=install)
+        threading.Thread(target=check_worker, daemon=True).start()
+        dialog.after(150, poll)
+
+    def play(self):
+        self.status.set(self.tr("starting"))
+        self.root.update_idletasks()
+        self.root.withdraw()
+        env = os.environ.copy()
+        env["ARCTIC_FPS_UNLIMITED"] = "1" if self.settings["fps_unlimited"] else "0"
+        env["ARCTIC_PERFORMANCE_OVERLAY"] = "1" if self.settings["performance_overlay"] else "0"
+        try:
+            result = subprocess.run(["/usr/local/bin/arctic-game"], check=False, env=env)
+            if result.returncode:
+                self.status.set(self.tr("game_error"))
+            else:
+                self.status.set(self.tr("game_closed"))
+        except OSError as error:
+            self.status.set(self.tr("launch_error"))
+            messagebox.showerror(self.tr("launch_error"), str(error), parent=self.root)
+        self.root.deiconify()
+        self.root.attributes("-fullscreen", True)
+        self.root.lift()
+
+    def poweroff(self):
+        if messagebox.askyesno(self.tr("shutdown_title"), self.tr("shutdown_prompt"), parent=self.root):
+            self.status.set(self.tr("shutdown"))
+            subprocess.Popen(["systemctl", "poweroff"])
+
+    def run(self):
+        self.root.mainloop()
+
+
+if __name__ == "__main__":
+    subprocess.Popen(["openbox", "--config-file", "/etc/xdg/openbox/arctic.xml"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ArcticMenu().run()

@@ -32,9 +32,10 @@ foreach ($file in @($source,
 }
 
 New-Item -ItemType Directory -Force -Path $dist, $work | Out-Null
-if (-not (Test-Path -LiteralPath (Join-Path $deps 'pyfatfs\PyFatFS.py') -PathType Leaf)) {
+if (-not (Test-Path -LiteralPath (Join-Path $deps 'pyfatfs\PyFatFS.py') -PathType Leaf) -or
+    -not (Test-Path -LiteralPath (Join-Path $deps 'pkg_resources\__init__.py') -PathType Leaf)) {
     New-Item -ItemType Directory -Force -Path $deps | Out-Null
-    & python -m pip install --disable-pip-version-check --target $deps pyfatfs==1.1.0
+    & python -m pip install --disable-pip-version-check --upgrade --target $deps pyfatfs==1.1.0 'setuptools<81'
     if ($LASTEXITCODE -ne 0) { throw 'Could not install the pyfatfs build dependency.' }
 }
 

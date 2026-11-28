@@ -1,0 +1,93 @@
+#!/bin/sh
+set -eu
+umask 077
+
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}/ArcticLauncher
+ready=$data/.arctic-microsoft-ready
+instances=$data/profiles/default/instances
+import_error=
+if [ -r /etc/arctic/offline-name ] && [ -r /efi/ARCTIC.ZIP ]; then
+    if imported=$(/usr/local/bin/arctic-import-pack /efi/ARCTIC.ZIP "$instances"); then
+        ARCTIC_INSTANCE=$imported
+        export ARCTIC_INSTANCE
+    else
+        import_error='Could not load the Minecraft pack from this drive.'
+    fi
+fi
+if [ -z "${ARCTIC_INSTANCE:-}" ]; then
+ARCTIC_INSTANCE=fps-vulkan-test
+seed=/usr/local/share/arctic-profile
+if [ -r /etc/arctic/instance ]; then
+    IFS= read -r ARCTIC_INSTANCE < /etc/arctic/instance
+    case "$ARCTIC_INSTANCE" in
+        ''|*[!A-Za-z0-9_-]*) printf 'Invalid Arctic profile ID.\n' >&2; exit 1 ;;
+    esac
+    seed=/usr/local/share/arctic-profiles/$ARCTIC_INSTANCE
+fi
+export ARCTIC_INSTANCE
+instance=$instances/$ARCTIC_INSTANCE
+if [ ! -d "$instance" ]; then
+    mkdir -p -- "$instances"
+    staging=$(mktemp -d "$instances/.arctic-import.XXXXXX")
+    if cp -R -- "$seed/instance.json" "$seed/minecraft" "$staging/"; then
+        chmod -R u+rwX -- "$staging"
+        mv -T -- "$staging" "$instance"
+    else
+        rm -rf -- "$staging"
+        exit 1
+    fi
+fi
+fi
+
+if [ -r /etc/arctic/offline-name ]; then
+    preferences=${XDG_CONFIG_HOME:-"$HOME/.config"}/arctic
+    nick=$preferences/offline-name
+    valid_nick() {
+        case "$1" in ''|*[!A-Za-z0-9_]*) return 1 ;; esac
+        [ "${#1}" -ge 3 ] && [ "${#1}" -le 16 ]
+    }
+    IFS= read -r default_nick < /etc/arctic/offline-name
+    ARCTIC_OFFLINE_NAME=$default_nick
+    if [ -r "$nick" ]; then
+        IFS= read -r saved_nick < "$nick" || saved_nick=
+        if valid_nick "$saved_nick"; then ARCTIC_OFFLINE_NAME=$saved_nick; fi
+    fi
+    valid_nick "$ARCTIC_OFFLINE_NAME" || ARCTIC_OFFLINE_NAME=Player
+    export ARCTIC_OFFLINE_NAME
+    export ARCTIC_VERSION=$(jq -r '.version // "Minecraft"' "$instances/$ARCTIC_INSTANCE/instance.json")
+    export ARCTIC_NOTICE=$import_error
+    startx /usr/local/bin/arctic-menu-ui -- :0 vt1 -keeptty -nolisten tcp ||
+        printf 'Arctic menu exited with an error.\n' >&2
+    exit 0
+fi
+
+status=0
+if [ -f "$ready" ] && nm-online -q -t 5; then
+    startx /usr/local/bin/arctic-game -- :0 vt1 -keeptty -nolisten tcp || status=$?
+fi
+while :; do
+    if [ "$status" -ne 0 ]; then
+        printf '\nArctic exited with code %s. The session log is at %s/arctic-session.log.\n' "$status" "$data"
+    fi
+    printf '\nArctic Minecraft\n  Enter  Play\n  W      Wi-Fi\n  A      Microsoft sign-in\n  Q      Power off\n> '
+    IFS= read -r choice || exit 0
+    status=0
+    case "$choice" in
+        '')
+            if [ -f "$ready" ]; then
+                startx /usr/local/bin/arctic-game -- :0 vt1 -keeptty -nolisten tcp || status=$?
+            else
+                printf '\nConnect to the internet and select A to sign in first.\n'
+            fi
+            ;;
+        w|W) nmtui connect || status=$? ;;
+        a|A)
+            if arctic accounts login; then
+                touch -- "$ready"
+            else
+                status=$?
+            fi
+            ;;
+        q|Q) systemctl poweroff || status=$? ;;
+    esac
+done
