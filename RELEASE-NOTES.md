@@ -12,18 +12,21 @@ Repository and full documentation: https://github.com/vb3227/arctic-image-builde
 - `Arctic-Image-Builder-Combined.exe.sha256` — SHA-256 of the builder:
   `d0b104b2d0da643084814dbeee7bb0c6e165d2f8452c63811b4c49f006a3467d`
 - `Arctic-Builder-Base.img.zst.sha256` — SHA-256 of the OS template:
-  `cb2f8eaacdbb59813308f2530e0f26279fa1d7e3f1f0cd9196bffeb06f6b60d2`
+  `4a41b5eee02defe9cb470aed1e140321a73dc8641ae5bc01cb1f96516c094252`
 
 **The base image is distributed separately:** `Arctic-Builder-Base.img.zst` is
-2 784 695 467 bytes (~2.59 GiB, a complete 16 GiB disk image), and GitHub allows
+2 784 710 546 bytes (~2.59 GiB, a complete 16 GiB disk image), and GitHub allows
 under 2 GiB per release asset. It is attached as two parts:
 `Arctic-Builder-Base.img.zst.part01` (1 992 294 400 bytes) and
-`Arctic-Builder-Base.img.zst.part02` (792 401 067 bytes). Rejoin them in Windows
+`Arctic-Builder-Base.img.zst.part02` (792 416 146 bytes). Rejoin them in Windows
 PowerShell with `cmd /c copy /b Arctic-Builder-Base.img.zst.part01+Arctic-Builder-Base.img.zst.part02 Arctic-Builder-Base.img.zst`,
 then compare `Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base.img.zst` with
 the hash above. Older 534 MB parts were incomplete and are replaced.
 The builder now rejects an incomplete template against its `.sha256` sidecar
 instead of failing with "Disk image ends before the end of the GPT".
+The OS menu inside this base uses the Arch Linux blue design; the old
+"Your game. Your world." slogan is replaced by a clickable GitHub link with a
+request to star the repository.
 
 ## Components
 

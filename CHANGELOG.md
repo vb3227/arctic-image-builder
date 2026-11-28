@@ -8,8 +8,12 @@
 - Multi-frame zstd templates are read completely (`read_across_frames=True`).
 - The free-space precheck now accounts for the template plus the compressed
   result (~6 GB) and reports both the requirement and the available space.
-- Restored the complete base image (SHA-256 `cb2f8ea…`, 2 784 695 467 bytes,
-  decompressing to a 16 GiB disk) over the incomplete 1 069 190 144-byte copy.
+- Restored the complete base image over the incomplete 1 069 190 144-byte copy.
+- Restyled the OS menu inside the base image to Arch Linux blue (`#1793d1`):
+  removed the "Your game. Your world." slogan and replaced it with a clickable
+  GitHub link plus a request to star the repository. Both themes now use Arch
+  colours.
+- Base image SHA-256: `4a41b5eee02defe9cb470aed1e140321a73dc8641ae5bc01cb1f96516c094252`.
 - Rebuilt `Arctic-Image-Builder-Combined.exe` with the fix.
 
 ## v2.0-arch — Arch Edition (2026-11-27)
