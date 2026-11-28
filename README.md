@@ -15,6 +15,10 @@ flat dark theme with Arch Linux blue accents.
 
 ![Arch Edition interface](docs/ui-preview.png)
 
+The current IWB Launcher menu running in Arctic OS (QEMU capture):
+
+![IWB Launcher menu in Arctic OS](docs/os-menu-new.png)
+
 ([Text description of the UI](docs/ui-preview.md))
 
 ## Features

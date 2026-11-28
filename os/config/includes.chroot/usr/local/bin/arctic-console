@@ -74,11 +74,7 @@ while :; do
     status=0
     case "$choice" in
         '')
-            if [ -f "$ready" ]; then
-                startx /usr/local/bin/arctic-game -- :0 vt1 -keeptty -nolisten tcp || status=$?
-            else
-                printf '\nConnect to the internet and select A to sign in first.\n'
-            fi
+            startx /usr/local/bin/arctic-game -- :0 vt1 -keeptty -nolisten tcp || status=$?
             ;;
         w|W) nmtui connect || status=$? ;;
         a|A)

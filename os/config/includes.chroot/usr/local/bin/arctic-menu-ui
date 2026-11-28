@@ -2,6 +2,7 @@
 """Arctic offline-first launcher with theme, language, FPS, and Modrinth controls."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -243,7 +244,7 @@ def download_plan(plan, mods_dir):
 class ArcticMenu:
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title("Arctic Image Builder — Arch Edition")
+        self.root.title("IWB Launcher")
         self.root.attributes("-fullscreen", True)
         self.root.bind("<Escape>", lambda _event: self.root.attributes("-fullscreen", False))
         self.settings = self._read_settings()
@@ -315,15 +316,11 @@ class ArcticMenu:
         t = self.theme
         self.root.configure(bg=t["bg"])
         outer = tk.Frame(self.root, bg=t["bg"])
-        outer.place(relx=.045, rely=.055, relwidth=.91, relheight=.89)
+        outer.place(relx=.025, rely=.03, relwidth=.95, relheight=.94)
         header = tk.Frame(outer, bg=t["bg"])
-        header.pack(fill="x", pady=(0, 12))
-        logo = tk.Canvas(header, width=60, height=52, bg=t["bg"], highlightthickness=0)
-        logo.pack(side="left", padx=(0, 12))
-        logo.create_rectangle(2, 2, 54, 50, fill=t["accent"], outline=t["accent"])
-        logo.create_text(28, 26, text="A", fill=t["bg"], font=("DejaVu Sans", 19, "bold"))
-        tk.Label(header, text=self.tr("brand"), bg=t["bg"], fg=t["accent"],
-                 font=("DejaVu Sans", 19, "bold")).pack(side="left", anchor="w")
+        header.pack(fill="x", pady=(0, 16))
+        tk.Label(header, text="IWB Launcher", bg=t["bg"], fg=t["text"],
+                 font=("DejaVu Sans", 23, "bold")).pack(side="left", anchor="w")
         controls = tk.Frame(header, bg=t["bg"])
         controls.pack(side="right")
         self._quick_control(controls, self.tr("language_ru"), lambda: self.set_language("ru"),
@@ -334,39 +331,107 @@ class ArcticMenu:
                             selected=self.theme_name == "red")
         self._quick_control(controls, self.tr("theme_ice_short"), lambda: self.set_theme("ice"),
                             selected=self.theme_name == "ice")
-        card = tk.Frame(outer, bg=t["panel"], padx=44, pady=38,
-                        highlightthickness=1, highlightbackground=t["line"])
-        card.pack(fill="both", expand=True)
-        self.card = card
-        card.columnconfigure(0, weight=1, uniform="panel")
-        card.columnconfigure(1, weight=1, uniform="panel")
-        card.rowconfigure(0, weight=1)
-        left = tk.Frame(card, bg=t["panel"])
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, 36))
-        right = tk.Frame(card, bg=t["panel"])
-        right.grid(row=0, column=1, sticky="nsew")
-        headline = tk.Label(left, text=self.tr("headline"), bg=t["panel"], fg=t["accent"],
-                            font=("DejaVu Sans", 18, "bold"), wraplength=620, justify="left",
-                            cursor="hand2")
-        headline.pack(anchor="w", pady=(18, 0))
-        headline.bind("<Button-1>", self.open_github)
-        tk.Label(left, text=self.tr("subtitle"), bg=t["panel"], fg=t["muted"],
-                 font=("DejaVu Sans", 13)).pack(anchor="w", pady=(10, 32))
-        self._info("version", self.version, left)
-        self._info("nick", self.nick, left)
-        tk.Frame(left, bg=t["line"], height=1).pack(fill="x", pady=24)
-        tk.Label(left, textvariable=self.status, bg=t["panel"], fg=t["accent"],
-                 font=("DejaVu Sans", 12), anchor="w", wraplength=480, justify="left").pack(fill="x")
-        tk.Label(left, text=self.tr("keys"), bg=t["panel"], fg=t["muted"],
-                 font=("DejaVu Sans", 10)).pack(anchor="w", side="bottom", pady=(15, 3))
-        self._button(right, "launch", self.play, primary=True)
-        for key, action in (("change_nick", self.change_nick), ("wifi", self.wifi),
-                            ("mods", self.mod_store), ("settings", self.open_settings),
-                            ("power", self.poweroff)):
-            self._button(right, key, action)
-        self.buttons[0].focus_set()
+        body = tk.Frame(outer, bg=t["bg"])
+        body.pack(fill="both", expand=True)
+        for column, weight in enumerate((1, 2, 1)):
+            body.columnconfigure(column, weight=weight)
+        body.rowconfigure(0, weight=1)
+        left = tk.Frame(body, bg="#192830", padx=22, pady=30)
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 18))
+        self.help_title = tk.Label(left, text=self.tr("ready"), bg="#192830", fg=t["text"],
+                                   font=("DejaVu Sans", 20, "bold"), wraplength=220, justify="left")
+        self.help_title.pack(anchor="w", pady=(25, 12))
+        self.help_text = tk.Label(left, text=self.version, bg="#192830", fg=t["muted"],
+                                  font=("DejaVu Sans", 12), wraplength=220, justify="left")
+        self.help_text.pack(anchor="w")
+        self.nick_label = tk.Label(left, text=self.nick, bg="#192830", fg=t["accent"])
+        self.nick_label.pack(anchor="w", pady=(35, 8))
+        tk.Label(left, textvariable=self.status, bg="#192830", fg=t["muted"],
+                 wraplength=220, justify="left").pack(anchor="w")
+        ring = tk.Canvas(body, bg=t["bg"], highlightthickness=0, bd=0)
+        ring.grid(row=0, column=1, sticky="nsew")
+        ring.bind("<Configure>", lambda _event: self._draw_ring(ring))
+        self.ring = ring
+        self.side = tk.Frame(body, bg="#192830")
+        self.side.grid(row=0, column=2, sticky="nsew", padx=(18, 0))
+        self._empty_side()
+        self.buttons = [ring]
+        ring.focus_set()
         self.root.bind_all("<Up>", lambda event: self.move_focus(-1, event))
         self.root.bind_all("<Down>", lambda event: self.move_focus(1, event))
+
+    def _empty_side(self):
+        for child in self.side.winfo_children():
+            child.destroy()
+        self.side.configure(bg="#192830")
+
+    def _side_panel(self, title):
+        for child in self.side.winfo_children():
+            child.destroy()
+        bg = "#64dce8"
+        self.side.configure(bg=bg)
+        bar = tk.Frame(self.side, bg=bg)
+        bar.pack(fill="x", padx=12, pady=12)
+        tk.Button(bar, text="×", command=self._empty_side, bg=bg, fg="#10272f",
+                  relief="flat", font=("DejaVu Sans", 18, "bold")).pack(side="left")
+        tk.Button(bar, text="−", command=lambda: self.side_content.pack_forget(),
+                  bg=bg, fg="#10272f", relief="flat", font=("DejaVu Sans", 18)).pack(side="left")
+        self.side_content = tk.Frame(self.side, bg=bg, padx=16, pady=16)
+        self.side_content.pack(fill="both", expand=True)
+        tk.Label(self.side_content, text=title, bg=bg, fg="#10272f",
+                 font=("DejaVu Sans", 18, "bold")).pack(anchor="w", pady=(0, 20))
+        return self.side_content
+
+    def _draw_ring(self, canvas):
+        canvas.delete("all")
+        t = self.theme
+        size = min(canvas.winfo_width(), canvas.winfo_height()) - 18
+        if size < 200:
+            return
+        cx, cy = canvas.winfo_width() / 2, canvas.winfo_height() / 2
+        outer, inner = size * .49, size * .305
+        items = (("change_nick", self.change_nick), ("wifi", self.wifi),
+                 ("mods", self.mod_store), ("settings", self.open_settings),
+                 ("power", self.poweroff), ("appearance", self.open_settings))
+        for index, (key, action) in enumerate(items):
+            center = -90 + index * 60
+            points = []
+            for radius, angles in ((outer, range(-29, 30, 2)), (inner, range(29, -30, -2))):
+                for offset in angles:
+                    angle = math.radians(center + offset)
+                    points.extend((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
+            tag = f"sector{index}"
+            canvas.create_polygon(points, fill="#24343e", outline=t["bg"], width=2, tags=(tag, f"shape{index}"))
+            angle = math.radians(center)
+            x, y = cx + size * .395 * math.cos(angle), cy + size * .395 * math.sin(angle)
+            caption = self.tr(key) if key != "appearance" else ("Оформление" if self.lang == "ru" else "Appearance")
+            canvas.create_text(x, y, text=caption, fill=t["text"], width=size * .23,
+                               font=("DejaVu Sans", max(9, int(size / 47)), "bold"), tags=tag)
+            canvas.tag_bind(tag, "<Enter>", lambda _e, k=key, a=action, i=index: self._hover_ring(i, k))
+            canvas.tag_bind(tag, "<Leave>", lambda _e, i=index: canvas.itemconfigure(f"shape{i}", fill="#24343e"))
+            canvas.tag_bind(tag, "<Button-1>", lambda _e, a=action: a())
+        canvas.create_oval(cx-inner+3, cy-inner+3, cx+inner-3, cy+inner-3,
+                           fill="#b9e7e9", outline=t["bg"], width=4, tags="play")
+        canvas.create_text(cx, cy, text=self.tr("launch").replace("▶", "▶\n"),
+                           fill="#10272f", width=inner * 1.7,
+                           font=("DejaVu Sans", max(14, int(size / 26)), "bold"), tags="play")
+        canvas.tag_bind("play", "<Button-1>", lambda _e: self.play())
+        canvas.tag_bind("play", "<Enter>", lambda _e: self._hover_ring(-1, "launch"))
+
+    def _hover_ring(self, index, key):
+        if index >= 0:
+            self.ring.itemconfigure(f"shape{index}", fill="#64dce8")
+        descriptions = {
+            "change_nick": ("Сменить локальный ник игрока." if self.lang == "ru" else "Change your local player name."),
+            "wifi": ("Подключиться к сети для загрузки игры." if self.lang == "ru" else "Connect to download game files."),
+            "mods": ("Установить совместимые моды." if self.lang == "ru" else "Install compatible mods."),
+            "settings": ("Настроить FPS и оверлей." if self.lang == "ru" else "Adjust FPS and overlay."),
+            "appearance": ("Настроить язык и тему." if self.lang == "ru" else "Choose language and theme."),
+            "power": ("Выключить компьютер." if self.lang == "ru" else "Shut down the computer."),
+            "launch": ("Запустить установленный Minecraft." if self.lang == "ru" else "Launch installed Minecraft."),
+        }
+        self.help_title.configure(text=(self.tr(key) if key != "appearance" else "Appearance"))
+        self.help_text.configure(text=descriptions[key])
 
     def _quick_control(self, parent, label, action, selected=False):
         t = self.theme
@@ -496,17 +561,15 @@ class ArcticMenu:
                   relief="flat", padx=14, pady=8).pack(anchor="e")
 
     def change_nick(self):
-        t = self.theme
-        dialog = tk.Toplevel(self.root, bg=t["panel"], padx=20, pady=18)
-        dialog.title(self.tr("nick_title"))
-        dialog.transient(self.root)
-        dialog.grab_set()
-        tk.Label(dialog, text=self.tr("nick_prompt"), bg=t["panel"], fg=t["text"],
+        dialog = self._side_panel(self.tr("nick_title"))
+        bg = "#64dce8"
+        tk.Label(dialog, text=self.tr("nick_prompt"), bg=bg, fg="#10272f",
                  font=("DejaVu Sans", 14, "bold")).pack(anchor="w")
-        tk.Label(dialog, text=self.tr("nick_hint"), bg=t["panel"], fg=t["muted"]).pack(anchor="w", pady=(5, 12))
+        tk.Label(dialog, text=self.tr("nick_hint"), bg=bg, fg="#203e49",
+                 font=("DejaVu Sans", 11, "bold"), wraplength=220, justify="left").pack(anchor="w", pady=(5, 12))
         value = tk.StringVar(value=self.nick)
-        entry = tk.Entry(dialog, textvariable=value, bg=t["alt"], fg=t["text"],
-                         insertbackground=t["text"], relief="flat", font=("DejaVu Sans", 12), width=28)
+        entry = tk.Entry(dialog, textvariable=value, bg="#c8f3f5", fg="#10272f",
+                         insertbackground="#10272f", relief="flat", font=("DejaVu Sans", 12, "bold"))
         entry.pack(fill="x", pady=(0, 14))
         entry.focus_set()
 
@@ -526,22 +589,18 @@ class ArcticMenu:
             self.nick = nick
             self.status.set(self.tr("nick_saved"))
             self.nick_label.configure(text=nick)
-            dialog.destroy()
+            self._empty_side()
 
-        tk.Button(dialog, text=self.tr("save"), command=save, bg=t["accent"], fg=t["bg"],
-                  relief="flat", padx=14, pady=8).pack(anchor="e")
+        tk.Button(dialog, text=self.tr("save"), command=save, bg="#173c48", fg="#eefcfd",
+                  relief="flat", padx=14, pady=10, font=("DejaVu Sans", 11, "bold")).pack(fill="x")
         entry.bind("<Return>", lambda _event: save())
 
     def wifi(self):
-        t = self.theme
-        dialog = tk.Toplevel(self.root, bg=t["panel"], padx=20, pady=18)
-        dialog.title(self.tr("wifi_title"))
-        dialog.geometry("600x490")
-        dialog.transient(self.root)
-        dialog.grab_set()
-        tk.Label(dialog, text=self.tr("wifi_title"), bg=t["panel"], fg=t["text"],
-                 font=("DejaVu Sans", 14, "bold")).pack(anchor="w")
-        tk.Label(dialog, text=self.tr("wifi_hint"), bg=t["panel"], fg=t["muted"]).pack(anchor="w", pady=(5, 12))
+        t = dict(self.theme, panel="#64dce8", alt="#c8f3f5", text="#10272f",
+                 muted="#203e49", accent="#173c48", bg="#eefcfd")
+        dialog = self._side_panel(self.tr("wifi_title"))
+        tk.Label(dialog, text=self.tr("wifi_hint"), bg=t["panel"], fg=t["muted"],
+                 wraplength=230, justify="left", font=("DejaVu Sans", 10, "bold")).pack(anchor="w", pady=(0, 12))
         tk.Label(dialog, text=self.tr("ssid_label"), bg=t["panel"], fg=t["text"]).pack(anchor="w")
         list_frame = tk.Frame(dialog, bg=t["panel"])
         list_frame.pack(fill="both", expand=True, pady=(4, 8))

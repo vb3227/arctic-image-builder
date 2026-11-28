@@ -16,6 +16,7 @@ output/
 *.img.zst
 *.img.xz
 *.exe
+*.ppm
 
 # OS junk
 .DS_Store
