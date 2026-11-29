@@ -128,21 +128,18 @@ only injects Minecraft profiles into the base image.
 
 ## About the base image
 
-Use the eight **fixed** parts `.part01` through `.part08` and
-`Arctic-Builder-Base-fixed.img.zst.sha256` from the [latest release](https://github.com/vb3227/arctic-image-builder/releases/tag/v2.0-arch).
-The old six-part set is archived on the same page and contains a menu startup
-bug. Assemble only the eight parts with the `-fixed` prefix.
+For the current IWB menu, download the **three** `Arctic-Builder-Base-IWB.img.zst.part01` through `.part03` files and the matching SHA-256 from [release v2.1-iwb](https://github.com/vb3227/arctic-image-builder/releases/tag/v2.1-iwb). Keep all three parts in one folder before assembling them. The eight `-fixed` parts belong to the older v2.0 release.
 
 From the download folder in PowerShell:
 
 ```powershell
-cmd /c copy /-y /b Arctic-Builder-Base-fixed.img.zst.part01+Arctic-Builder-Base-fixed.img.zst.part02+Arctic-Builder-Base-fixed.img.zst.part03+Arctic-Builder-Base-fixed.img.zst.part04+Arctic-Builder-Base-fixed.img.zst.part05+Arctic-Builder-Base-fixed.img.zst.part06+Arctic-Builder-Base-fixed.img.zst.part07+Arctic-Builder-Base-fixed.img.zst.part08 Arctic-Builder-Base-fixed.img.zst
-Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base-fixed.img.zst
+cmd /c copy /-y /b Arctic-Builder-Base-IWB.img.zst.part01+Arctic-Builder-Base-IWB.img.zst.part02+Arctic-Builder-Base-IWB.img.zst.part03 Arctic-Builder-Base-IWB.img.zst
+Get-FileHash -Algorithm SHA256 .\Arctic-Builder-Base-IWB.img.zst
 Get-FileHash -Algorithm SHA256 .\Arctic-Image-Builder-Combined.exe
 ```
 
 Compare the printed hashes with their matching `.sha256` files. Keep the
-assembled Base and its checksum file together. Select `Arctic-Builder-Base-fixed.img.zst`
+assembled Base and its checksum file together. Select `Arctic-Builder-Base-IWB.img.zst`
 in the builder's **Base template** field.
 
 The assembled Base expands to a 16 GiB GPT disk image. Allow space for the
