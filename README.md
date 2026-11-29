@@ -128,7 +128,7 @@ only injects Minecraft profiles into the base image.
 
 ## About the base image
 
-For the current IWB menu, download the **three** `Arctic-Builder-Base-IWB.img.zst.part01` through `.part03` files and the matching SHA-256 from [release v2.1-iwb](https://github.com/vb3227/arctic-image-builder/releases/tag/v2.1-iwb). Keep all three parts in one folder before assembling them. The eight `-fixed` parts belong to the older v2.0 release.
+For the current IWB menu, download the **three** `Arctic-Builder-Base-IWB.img.zst.part01` through `.part03` files and the matching SHA-256 from [release v2.2-iwb](https://github.com/vb3227/arctic-image-builder/releases/tag/v2.2-iwb). Keep all three parts in one folder before assembling them. The eight `-fixed` parts belong to the older v2.0 release.
 
 From the download folder in PowerShell:
 
@@ -145,6 +145,17 @@ in the builder's **Base template** field.
 The assembled Base expands to a 16 GiB GPT disk image. Allow space for the
 downloaded parts, assembled Base, and the builder's reported free-space
 requirement before building.
+
+Для пересборки Base из исходников в Linux или WSL откройте корень репозитория и
+укажите проверенный Base, а также новый путь для результата:
+
+```bash
+sudo bash scripts/patch-base-local.sh /path/to/current-base.img.zst . /path/to/new-base.img.zst
+```
+
+Скрипт использует каталог `TMPDIR` (по умолчанию `/tmp`) для распакованного
+образа и создаёт рядом с результатом файл `.sha256`. Выходной каталог должен
+существовать и поддерживать жёсткие ссылки.
 
 ## Custom packs
 

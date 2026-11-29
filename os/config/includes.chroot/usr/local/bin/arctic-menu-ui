@@ -251,7 +251,11 @@ class ArcticMenu:
         self.lang = self.settings["language"]
         self.theme_name = self.settings["theme"]
         self.theme = THEMES[self.theme_name]
-        self.buttons = []
+        self.ring_index = 0
+        self.ring_actions = (("launch", self.play), ("change_nick", self.change_nick),
+                             ("wifi", self.wifi), ("mods", self.mod_store),
+                             ("settings", self.open_settings), ("power", self.poweroff),
+                             ("appearance", self.open_settings))
         self.nick = os.environ.get("ARCTIC_OFFLINE_NAME", "Player")
         self.version = "Minecraft " + os.environ.get("ARCTIC_VERSION", "")
         self.version = self.version.strip()
@@ -348,22 +352,26 @@ class ArcticMenu:
         self.nick_label.pack(anchor="w", pady=(35, 8))
         tk.Label(left, textvariable=self.status, bg="#192830", fg=t["muted"],
                  wraplength=220, justify="left").pack(anchor="w")
-        ring = tk.Canvas(body, bg=t["bg"], highlightthickness=0, bd=0)
+        ring = tk.Canvas(body, bg=t["bg"], highlightthickness=0, bd=0, takefocus=True)
         ring.grid(row=0, column=1, sticky="nsew")
         ring.bind("<Configure>", lambda _event: self._draw_ring(ring))
         self.ring = ring
+        self.ring_hover = None
+        ring.bind("<FocusIn>", lambda _event: self._paint_ring())
+        ring.bind("<FocusOut>", lambda _event: self._paint_ring())
+        ring.bind("<Up>", lambda _event: self._move_ring(-1))
+        ring.bind("<Down>", lambda _event: self._move_ring(1))
+        for key in ("Return", "KP_Enter", "space"):
+            ring.bind(f"<{key}>", lambda _event: self._activate_ring(self.ring_index))
         self.side = tk.Frame(body, bg="#192830")
         self.side.grid(row=0, column=2, sticky="nsew", padx=(18, 0))
         self._empty_side()
-        self.buttons = [ring]
-        ring.focus_set()
-        self.root.bind_all("<Up>", lambda event: self.move_focus(-1, event))
-        self.root.bind_all("<Down>", lambda event: self.move_focus(1, event))
 
     def _empty_side(self):
         for child in self.side.winfo_children():
             child.destroy()
         self.side.configure(bg="#192830")
+        self.ring.focus_set()
 
     def _side_panel(self, title):
         for child in self.side.winfo_children():
@@ -390,11 +398,8 @@ class ArcticMenu:
             return
         cx, cy = canvas.winfo_width() / 2, canvas.winfo_height() / 2
         outer, inner = size * .49, size * .305
-        items = (("change_nick", self.change_nick), ("wifi", self.wifi),
-                 ("mods", self.mod_store), ("settings", self.open_settings),
-                 ("power", self.poweroff), ("appearance", self.open_settings))
-        for index, (key, action) in enumerate(items):
-            center = -90 + index * 60
+        for index, (key, _) in enumerate(self.ring_actions[1:], start=1):
+            center = -90 + (index - 1) * 60
             points = []
             for radius, angles in ((outer, range(-29, 30, 2)), (inner, range(29, -30, -2))):
                 for offset in angles:
@@ -404,23 +409,57 @@ class ArcticMenu:
             canvas.create_polygon(points, fill="#24343e", outline=t["bg"], width=2, tags=(tag, f"shape{index}"))
             angle = math.radians(center)
             x, y = cx + size * .395 * math.cos(angle), cy + size * .395 * math.sin(angle)
-            caption = self.tr(key) if key != "appearance" else ("Оформление" if self.lang == "ru" else "Appearance")
+            caption = self._ring_caption(key)
             canvas.create_text(x, y, text=caption, fill=t["text"], width=size * .23,
                                font=("DejaVu Sans", max(9, int(size / 47)), "bold"), tags=tag)
-            canvas.tag_bind(tag, "<Enter>", lambda _e, k=key, a=action, i=index: self._hover_ring(i, k))
-            canvas.tag_bind(tag, "<Leave>", lambda _e, i=index: canvas.itemconfigure(f"shape{i}", fill="#24343e"))
-            canvas.tag_bind(tag, "<Button-1>", lambda _e, a=action: a())
+            self._bind_ring_item(tag, index)
         canvas.create_oval(cx-inner+3, cy-inner+3, cx+inner-3, cy+inner-3,
-                           fill="#b9e7e9", outline=t["bg"], width=4, tags="play")
+                           fill="#b9e7e9", outline=t["bg"], width=4, tags=("play", "shape0"))
         canvas.create_text(cx, cy, text=self.tr("launch").replace("▶", "▶\n"),
                            fill="#10272f", width=inner * 1.7,
                            font=("DejaVu Sans", max(14, int(size / 26)), "bold"), tags="play")
-        canvas.tag_bind("play", "<Button-1>", lambda _e: self.play())
-        canvas.tag_bind("play", "<Enter>", lambda _e: self._hover_ring(-1, "launch"))
+        self._bind_ring_item("play", 0)
+        self._paint_ring()
 
-    def _hover_ring(self, index, key):
-        if index >= 0:
-            self.ring.itemconfigure(f"shape{index}", fill="#64dce8")
+    def _ring_caption(self, key):
+        if key == "appearance":
+            return "Оформление" if self.lang == "ru" else "Appearance"
+        return self.tr(key)
+
+    def _bind_ring_item(self, tag, index):
+        self.ring.tag_bind(tag, "<Enter>", lambda _event: self._hover_ring(index))
+        self.ring.tag_bind(tag, "<Leave>", lambda _event: self._hover_ring(None))
+        self.ring.tag_bind(tag, "<Button-1>", lambda _event: self._activate_ring(index))
+
+    def _hover_ring(self, index):
+        self.ring_hover = index
+        self._paint_ring()
+
+    def _move_ring(self, direction):
+        self.ring_hover = None
+        self.ring_index = (self.ring_index + direction) % len(self.ring_actions)
+        self._paint_ring()
+        return "break"
+
+    def _activate_ring(self, index):
+        self.ring_index = index
+        self.ring.focus_set()
+        self._paint_ring()
+        self.ring_actions[index][1]()
+        return "break"
+
+    def _paint_ring(self):
+        focused = self.ring.focus_get() == self.ring
+        for index in range(len(self.ring_actions)):
+            selected = focused and index == self.ring_index
+            fill = "#b9e7e9" if index == 0 else "#24343e"
+            if index == self.ring_hover:
+                fill = "#64dce8"
+            self.ring.itemconfigure(f"shape{index}", fill=fill,
+                                    outline="#64dce8" if selected else self.theme["bg"],
+                                    width=5 if selected else (4 if index == 0 else 2))
+        index = self.ring_hover if self.ring_hover is not None else self.ring_index
+        key = self.ring_actions[index][0]
         descriptions = {
             "change_nick": ("Сменить локальный ник игрока." if self.lang == "ru" else "Change your local player name."),
             "wifi": ("Подключиться к сети для загрузки игры." if self.lang == "ru" else "Connect to download game files."),
@@ -430,7 +469,7 @@ class ArcticMenu:
             "power": ("Выключить компьютер." if self.lang == "ru" else "Shut down the computer."),
             "launch": ("Запустить установленный Minecraft." if self.lang == "ru" else "Launch installed Minecraft."),
         }
-        self.help_title.configure(text=(self.tr(key) if key != "appearance" else "Appearance"))
+        self.help_title.configure(text=self._ring_caption(key))
         self.help_text.configure(text=descriptions[key])
 
     def _quick_control(self, parent, label, action, selected=False):
@@ -443,7 +482,6 @@ class ArcticMenu:
     def _rebuild_main(self):
         for widget in list(self.root.winfo_children()):
             widget.destroy()
-        self.buttons = []
         self._build()
 
     def set_language(self, code):
@@ -480,27 +518,6 @@ class ArcticMenu:
         label.pack(side="left")
         if heading == "nick":
             self.nick_label = label
-
-    def _button(self, parent, key, action, primary=False):
-        t = self.theme
-        button = tk.Button(parent, text=self.tr(key), command=action,
-                           bg=t["accent"] if primary else t["alt"], fg=t["bg"] if primary else t["text"],
-                           activebackground=t["hot"] if primary else t["line"],
-                           activeforeground=t["bg"] if primary else t["text"], relief="flat",
-                           anchor="w", padx=22, pady=16, cursor="hand2",
-                           font=("DejaVu Sans", 12, "bold" if primary else "normal"),
-                           takefocus=True, highlightthickness=1,
-                           highlightbackground=t["panel"], highlightcolor=t["accent"])
-        button.pack(fill="x", pady=7, expand=True)
-        self.buttons.append(button)
-
-    def move_focus(self, direction, event=None):
-        focused = self.root.focus_get()
-        if focused not in self.buttons:
-            return None
-        index = self.buttons.index(focused)
-        self.buttons[(index + direction) % len(self.buttons)].focus_set()
-        return "break"
 
     def open_settings(self):
         t = self.theme
@@ -550,12 +567,7 @@ class ArcticMenu:
             self.theme = THEMES[self.theme_name]
             self.status.set(self.tr("saved"))
             dialog.destroy()
-            for button in self.buttons:
-                button.destroy()
-            for widget in list(self.root.winfo_children()):
-                widget.destroy()
-            self.buttons = []
-            self._build()
+            self._rebuild_main()
 
         tk.Button(dialog, text=self.tr("save"), command=save, bg=t["accent"], fg=t["bg"],
                   relief="flat", padx=14, pady=8).pack(anchor="e")
@@ -715,6 +727,7 @@ class ArcticMenu:
                             relief="flat", show="•", width=34)
         password.pack(fill="x", pady=(4, 14))
         scan()
+        network_list.focus_set()
 
         def connect():
             selection = network_list.curselection()
@@ -748,7 +761,7 @@ class ArcticMenu:
                     return
                 if kind == "connected":
                     self.status.set(self.tr("wifi_ok"))
-                    dialog.destroy()
+                    self._empty_side()
                 else:
                     connect_button.configure(state="normal")
                     self.status.set(self.tr("wifi_fail"))
